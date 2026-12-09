@@ -1396,14 +1396,17 @@ function stats(from, to) {
   collected += pays;
   let exp = 0;
   db.expenses.forEach(e => { if (inRange(e.date, from, to)) exp += e.amount; });
+  /* المرتبات اللي اتدفعت من تاب الموظفين بتحسب مصروف على تاريخ القبض */
+  const sal = salariesIn(from, to);
   let rev = 0;
   db.revenues.forEach(r => { if (inRange(r.date, from, to)) rev += r.amount; });
   let pur = 0, purPaid = 0;
   db.purchases.forEach(p => { if (inRange(p.date, from, to)) { pur += p.total; purPaid += (p.paid || 0); } });
   db.supPays.forEach(p => { if (inRange(p.date, from, to)) purPaid += p.amount; });
   const gross = sales - cost;
-  const net = gross - exp + rev;
-  return { sales, cash, credit, cost, nInv, collected, pays, exp, rev, gross, net, creditRemaining, pur, purPaid, retTotal, salesRetail, salesWhole };
+  /* صافي الربح = الربح الإجمالي − المصروفات − المرتبات + إيرادات تانية */
+  const net = gross - exp - sal + rev;
+  return { sales, cash, credit, cost, nInv, collected, pays, exp, sal, rev, gross, net, creditRemaining, pur, purPaid, retTotal, salesRetail, salesWhole };
 }
 function invName(i) {
   const c = i.customerId ? findCust(i.customerId) : null;
@@ -3472,7 +3475,9 @@ function payDel(id) {
    إيه اللي بيحصل هنا: تسجيل المصروفات والإيرادات اللي مش فواتير بيع (إيجار، كهرباء، مواصلات...).
    الدوال: viewExpenses ، expModal ، expSave ، revModal ، revSave
    ────────────────────────────────────────────────────────────────── */
-const EXP_CATS = ['إيجار', 'كهرباء ومياه', 'مرتبات', 'مواصلات', 'تسويق', 'أدوات ومستلزمات', 'صيانة', 'أخرى'];
+/* أنواع المصروفات — «مرتبات» مش هنا عن قصد: المرتبات بتتسجل من تاب الموظفين
+   وبتتحسب لوحدها، فلو سجلناها هنا كمان كانت هتتحسب مرتين */
+const EXP_CATS = ['إيجار', 'كهرباء ومياه', 'مواصلات', 'تسويق', 'أدوات ومستلزمات', 'صيانة', 'أخرى'];
 function viewExpenses() {
   const isExp = state.expTab === 'exp';
   const m = state.expMonth;
@@ -3499,6 +3504,12 @@ function viewExpenses() {
   }
   h += '</div>';
   if (isExp) h += '<div class="banner info"><div>تكلفة البضاعة بتتحسب لوحدها من المخزون، فمتسجلش شراء البضاعة هنا عشان الأرباح متتكررش.</div></div>';
+  /* تنبيه لو عنده مصروفات قديمة نوعها «مرتبات» — بقت بتتحسب من تاب الموظفين */
+  if (isExp) {
+    const oldSal = db.expenses.filter(e => e.cat === 'مرتبات').length;
+    if (oldSal) h += '<div class="banner" style="background:#fdf6e3;color:#8a5a00"><div><b>عندك ' + oldSal + ' مصروف قديم نوعه «مرتبات»</b>المرتبات بقت بتتسجل من تاب «الموظفين» وبتتحسب لوحدها في الأرباح. امسح المصروفات القديمة دي عشان مرتباتك متتحسبش مرتين.</div></div>';
+    h += '<div class="banner info"><div>المرتبات مش بتتسجل هنا — سجّلها من تاب «الموظفين» (قبض المرتب)، وبتنزل في الأرباح والتقارير لوحدها.</div></div>';
+  }
   return h;
 }
 function expModal() {
@@ -3513,6 +3524,8 @@ function expModal() {
 function expSave() {
   const cat = $('#eCat').value, amt = P($('#eAmt').value), date = $('#eDate').value || todayISO(), note = ($('#eNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
+  /* المرتبات ليها مكانها في تاب الموظفين — منعاً إنها تتحسب مرتين */
+  if (cat === 'مرتبات') { toast('المرتبات بتتسجل من تاب «الموظفين» وبتحسب لوحدها', 'bad'); return; }
   db.expenses.push(Object.assign({ id: uid(), cat: cat, amount: amt, date: date + 'T12:00', note: note }, actorStamp()));
   state.expMonth = date.slice(0, 7);
   if (!save()) return failSave();
@@ -4125,6 +4138,9 @@ function closeData(date) {
   });
   /* مدفوع للموردين: الكاش بس اللي بيطلع من الدرج، والدفعات الإلكترونية بتظهر في «مش في الدرج»
      (الدفعة اللي بتتسجل مع فاتورة الشراء مش فيها طريقة دفع، فبنحسبها كاش) */
+  /* المرتبات المدفوعة النهارده: بتطلع من الدرج كاش */
+  let salCash = 0;
+  (db.empPay || []).forEach(x => { if (inRange(x.date, d, d)) salCash += (x.amount || 0); });
   let supPaid = 0, supCash = 0, supElec = 0;
   db.purchases.forEach(p => { if (!inRange(p.date, d, d)) return; supPaid += (p.paid || 0); supCash += (p.paid || 0); });
   db.supPays.forEach(p => {
@@ -4139,7 +4155,7 @@ function closeData(date) {
   const sales = cash + credit;
   const hasMove = nInv > 0 || collections > 0 || exp > 0 || retTotal > 0 || rev > 0 || supPaid > 0;
   return { date: d, cash, credit, sales, retail, whole, nInv, pays, creditDown, collections, exp, rev, retTotal, retCash,
-           supPaid, supCash, supElec, salesCash, collCash, byPay, payTotal, eIn, hasMove };
+           supPaid, supCash, supElec, salCash, salesCash, collCash, byPay, payTotal, eIn, hasMove };
 }
 /* التقفيل المحفوظ لتاريخ معيّن (لو موجود) */
 function closeFor(date) { return (db.closes || []).filter(c => c.date === date)[0]; }
@@ -4157,7 +4173,7 @@ function closeSumHTML(date) {
   const c = closeData(date);
   const start = P(closeStartVal(date)) || 0;
   /* الدرج كاش بس: كل حاجة بتتحرك كاش بتدخل بالاتجاه الصح، والفيزا وفودافون كاش وإنستاباي بره الحساب */
-  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
+  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash - (c.salCash || 0);
   const counted = state.closeCount === '' ? null : P(state.closeCount);
   const diff = counted === null ? null : counted - expected;
   const diffTxt = diff === null ? '—' : (diff === 0 ? 'مطابق تمامًا' : (diff > 0 ? 'زيادة ' + money(diff) : 'عجز ' + money(-diff)));
@@ -4192,6 +4208,7 @@ function closeSumHTML(date) {
     closeKV('− مصروفات', money(c.exp)) +
     closeKV('− مرتجعات نقدية', money(c.retCash)) +
     closeKV('− مدفوع للموردين كاش', money(c.supCash)) +
+    ((c.salCash || 0) ? closeKV('− مرتبات مدفوعة كاش', money(c.salCash)) : '') +
     '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>الكاش المتوقع في الدرج</b></span><span class="n" style="font-weight:800;font-size:16px">' + egp(expected) + '</span></div>' +
     '</div>';
   /* اللي بره الدرج */
@@ -4374,6 +4391,10 @@ function empPaidSum(id, month) {
   return (db.empPay || []).filter(p => p.empId === id && (!month || p.month === month)).reduce((s, p) => s + (p.amount || 0), 0);
 }
 /* حساب المرتب: المرتب − خصم أيام بدون أجر − السلف − اللي اتدفع */
+/* إجمالي المرتبات اللي اتدفعت في فترة — بتتحسب مصروف على تاريخ القبض */
+function salariesIn(from, to) {
+  return (db.empPay || []).filter(x => inRange(x.date, from, to)).reduce((s, x) => s + (x.amount || 0), 0);
+}
 function empCalc(id, month) {
   const e = empById(id);
   const salary = e ? (e.salary || 0) : 0;
@@ -4629,7 +4650,7 @@ function closeSave(date) {
   const counted = state.closeCount === '' ? null : P(state.closeCount);
   if (counted === null) { toast('اكتب الكاش اللي عدّيته الأول', 'bad'); return; }
   /* الدرج كاش بس — نفس معادلة الشاشة بالحرف */
-  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
+  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash - (c.salCash || 0);
   const noteEl = $('#closeNote');
   /* ساعة الفتح (أول دخول في اليوم) وساعة القفل (لحظة حفظ التقفيل) — بيتحفظوا جوه التقفيل نفسه */
   const fo = firstOpen(date);
@@ -4728,6 +4749,7 @@ function closeA4HTML(c) {
       ${row('إيرادات تانية', money(c.rev))}
       ${row('المصروفات', money(c.exp))}
       ${row('مدفوع للموردين', money(c.supPaid))}
+      ${(c.salCash || 0) ? row('مرتبات مدفوعة', money(c.salCash)) : ''}
       ${row('المرتجعات (منها كاش ' + money(c.retCash) + ')', money(c.retTotal))}
     </table>
     ${bp ? '<h3>التحصيل لكل طريقة دفع</h3><table><tr><th>الطريقة</th><th>المبلغ (ج.م)</th></tr>' +
@@ -4939,6 +4961,7 @@ function viewProfit() {
     statCard('تكلفة البضاعة', egp(s.cost), 'سعر الشراء × الكمية', '') +
     statCard('الربح الإجمالي', egp(s.gross), 'المبيعات ناقص التكلفة', 'ok') +
     statCard('المصروفات', egp(s.exp), 'مصروفات المحل', 'bad') +
+    statCard('المرتبات', egp(s.sal), 'من تاب الموظفين', 'bad') +
     statCard('إيرادات تانية', egp(s.rev), 'غير الفواتير', 'ok') +
     statCard('صافي الربح', egp(s.net), s.net >= 0 ? 'مكسب' : 'خسارة', s.net >= 0 ? 'ok' : 'bad') +
     '</div>';
@@ -4950,6 +4973,7 @@ function viewProfit() {
     '<div class="kv"><span>تكلفة البضاعة المباعة</span><span class="n">- ' + egp(s.cost) + '</span></div>' +
     '<div class="kv"><span>الربح الإجمالي</span><span class="n">' + egp(s.gross) + '</span></div>' +
     '<div class="kv"><span>المصروفات</span><span class="n">- ' + egp(s.exp) + '</span></div>' +
+    '<div class="kv"><span>المرتبات المدفوعة</span><span class="n">- ' + egp(s.sal) + '</span></div>' +
     (s.retTotal ? '<div class="kv"><span>مرتجعات</span><span class="n">- ' + egp(s.retTotal) + '</span></div>' : '') +
     '<div class="kv"><span>إيرادات تانية</span><span class="n">+ ' + egp(s.rev) + '</span></div>' +
     '<div class="kv"><b>صافي الربح</b><b class="n ' + (s.net >= 0 ? 'ok-text' : 'bad-text') + '">' + egp(s.net) + '</b></div>' +
