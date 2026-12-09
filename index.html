@@ -443,6 +443,19 @@ input[type=date],input[type=month]{min-height:44px}
 .vrow.out .vt,.vrow.out .vq{color:#b02a24}
 .btn.xs{padding:3px 8px; font-size:11.5px; border-radius:7px}
 .addvar{margin:8px 12px; border-style:dashed}
+.modal.wide{max-width:960px}
+.pg-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:12px; margin-bottom:4px}
+table.pg{border-collapse:separate; border-spacing:0; width:100%; font-size:12px}
+table.pg th{background:#f4f7fb; font-weight:700; padding:6px 4px; border-bottom:1px solid var(--line); white-space:nowrap; color:#33475f; font-size:12px}
+table.pg td{border-bottom:1px solid #eef2f7; padding:5px 4px; vertical-align:top}
+table.pg tr:last-child td{border-bottom:0}
+table.pg .pg-c{min-width:96px; position:sticky; right:0; background:#fff; z-index:1; box-shadow:-1px 0 0 #eef2f7 inset}
+table.pg th.pg-c{background:#f4f7fb; z-index:2}
+table.pg .pg-x{width:26px; padding:5px 2px}
+table.pg .pg-cell{min-width:88px}
+table.pg .pg-cell input{width:100%; min-width:0; padding:4px 4px; font-size:11.5px; border:1px solid var(--line); border-radius:6px; margin-bottom:3px; font-family:inherit; color:inherit; text-align:center; background:#fff}
+table.pg .pg-cell input:last-child{margin-bottom:0}
+table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var(--line); border-radius:6px; font-family:inherit; color:inherit}
 .vrow-edit{display:grid; grid-template-columns:1fr 1fr 66px 26px; gap:6px; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px dashed #e6edf5}
 .vrow-edit input{width:100%; min-width:0; padding:6px 8px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit}
 .vrow-edit .vp{grid-column:1/2}
@@ -733,6 +746,90 @@ body.auth{background:#0f1f38}
 .rc-preview .print-sheet.receipt.rs-l .r-name,.rc-preview .print-sheet.receipt.rs-l .r-row{font-size:12px}
 .rc-preview .print-sheet.receipt.rs-l .r-shop{font-size:17px}
 .rc-preview .print-sheet.receipt.rs-l .r-row.big{font-size:14px}
+
+/* ────────────────────────────────────────────────────────────────────
+   القسم: الوضع الليلي (CSS)
+   إيه اللي بيحصل هنا: لما <html> بياخد كلاس dark، بنقلب الألوان لخلفية غامقة وخط فاتح.
+   كل ده جوه @media screen — يعني الطباعة (الريسيت وA4) و«التصميم الحر» للفاتورة
+   مش بيتأثروا خالص، ويفضلوا أبيض على أسود.
+   ────────────────────────────────────────────────────────────────── */
+@media screen{
+  html.dark{
+    --bg:#0e1726; --card:#16233a; --ink:#e9eef6; --muted:#9db0c9; --line:#27374f;
+    --brand:#4a7fc9; --brand-dark:#3a6bb0; --brand-soft:#1c2f4d;
+    --ok:#7fb3e8; --ok-soft:#16283d;
+    --warn:#e0b455; --warn-soft:#332a12;
+    --bad:#ee8b82; --bad-soft:#3a1e1c;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.3);
+  }
+  html.dark body{background:var(--bg); color:var(--ink)}
+  html.dark .topbar{background:linear-gradient(135deg,#16304f,#0d1b2c)}
+  html.dark .card,
+  html.dark .modal,
+  html.dark #tabs,
+  html.dark #tabs .tab,
+  html.dark .qty,
+  html.dark .qty button,
+  html.dark .qty.sm input,
+  html.dark .chip,
+  html.dark .seg button.on,
+  html.dark .prod-card,
+  html.dark .picker-list,
+  html.dark .picker-search,
+  html.dark .ib input,
+  html.dark .ib select,
+  html.dark .ib-pick,
+  html.dark .role,
+  html.dark .stat,
+  html.dark .list,
+  html.dark .banner{background:var(--card); color:var(--ink); border-color:var(--line)}
+  html.dark input,
+  html.dark select,
+  html.dark textarea{background:#1b2a42; color:var(--ink); border-color:var(--line)}
+  html.dark .btn{background:#1f3049; color:var(--ink); border-color:var(--line)}
+  html.dark .btn.primary{background:var(--brand); color:#fff; border-color:var(--brand)}
+  html.dark .entry-table th,
+  html.dark table.pg th{background:#1f2f49; color:#cddcf0}
+  html.dark table.pg .pg-c{background:var(--card); box-shadow:-1px 0 0 var(--line) inset}
+  html.dark table.pg .pg-cell input{background:#1b2a42}
+  html.dark .item.tap:active{background:#22324d}
+  html.dark .login-hint,
+  html.dark .mini,
+  html.dark .hint,
+  html.dark .sub,
+  html.dark .ib label,
+  html.dark .s{color:var(--muted)}
+  html.dark .topbar .brand-en{color:var(--gold)}
+  /* كروت وشاشات فيها ألوان مكتوبة في الـ HTML نفسه */
+  html.dark #app [style*="background:#f8fafc"],
+  html.dark .modal [style*="background:#f8fafc"]{background:#1b2a42 !important}
+  html.dark #app [style*="background:#fff"],
+  html.dark .modal [style*="background:#fff"]{background:var(--card) !important}
+  html.dark #app [style*="background:#eef4fb"]{background:#17273d !important}
+  html.dark #app [style*="color:#1b4079"]{color:#a9c8ee !important}
+  html.dark #app [style*="background:#fdf6e3"]{background:#33290f !important}
+  html.dark #app [style*="color:#8a5a00"]{color:#e8c06a !important}
+  html.dark [style*="color:#5b6b80"]{color:#9db0c9 !important}
+  html.dark [style*="color:#33475f"]{color:#e2e9f4 !important}
+  html.dark [style*="color:#1b7f4b"]{color:#6fd39a !important}
+  html.dark [style*="color:#b02a24"]{color:#f09a92 !important}
+  html.dark .seg,
+  html.dark .seg.sm{background:#1b2a42}
+  html.dark .ib .ib-v,
+  html.dark table.pg th.pg-c{background:#1b2a42; color:#e2e9f4; border-color:var(--line)}
+  html.dark .inv-foot .if.grand{background:#17273d; border-color:#2b405e}
+  html.dark .add-line:hover,
+  html.dark .tile:active{background:#22324d}
+  html.dark .free-stage{background:#1b2a42; border-color:#2b405e}
+  html.dark .toast{background:#25405f; border:1px solid #3a5a80}
+  html.dark .modal .x{background:#24344e; color:#cfdcef}
+  html.dark .toast.ok{background:#14532d}
+  html.dark .toast.bad{background:#7f1d1d}
+  /* معاينات الطباعة والتصميم الحر للفاتورة: أبيض على أسود دايمًا */
+  html.dark .rc-preview,
+  html.dark .rc-preview *{background:#fff !important}
+  html.dark .free-sheet{background:#fff !important; color:#000 !important}
+}
 </style>
 </head>
 <body>
@@ -746,6 +843,7 @@ body.auth{background:#0f1f38}
     <div class="grow"></div>
     <button class="icon-btn" id="btnLogout" title="خروج" aria-label="خروج"><svg viewBox="0 0 24 24"><path d="M15 17l5-5-5-5"/><path d="M20 12H9"/><path d="M12 19H6a2 2 0 01-2-2V7a2 2 0 012-2h6"/></svg></button>
     <button class="icon-btn" id="btnSettings" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="icon-btn" id="btnTheme" data-act="themeToggle" title="الوضع الليلي" aria-label="الوضع الليلي"></button>
   </div>
 </header>
 <nav id="tabs"></nav>
@@ -988,8 +1086,9 @@ function canTab(tab) {
    فمفيش طريقة يفتح بيها الحسابات أو الأرباح لا من أيقونة ولا من كود. */
 const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout', 'pickRole', 'login',
   'newInvoice', 'setType', 'setMode', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
-  'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custNewInv', 'custSave', 'setStockTab',
-  'custPick', 'pickCust', 'prodPick', 'pickProd', 'pickVar', 'pickBack', 'varRowAdd', 'varRowDel', 'varNew', 'varEdit'];
+  'prodNew', 'prodEdit', 'prodSave', 'prodColorAdd', 'prodColorDel', 'custNew', 'custNewInv', 'custSave', 'setStockTab',
+  'custPick', 'pickCust', 'prodPick', 'pickProd', 'pickVar', 'pickBack', 'prodColorAdd', 'prodColorDel', 'varNew', 'varEdit',
+  'themeToggle'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
   return SELLER_ACTS.indexOf(act) >= 0;
@@ -1003,7 +1102,8 @@ const WRITE_ACTS = ['delInv', 'closeSave', 'prodDel', 'custNew', 'custEdit', 'cu
   'retNew', 'retPickInv', 'retSave', 'retFormOpen',
   'saveShop', 'setReceiptStyle', 'design', 'setDsn', 'designSave', 'dsnMode',
   'freeAdd', 'freeAlign', 'freeDup', 'freeDel', 'freeSave', 'freeReset', 'setPass',
-  'restoreText', 'restoreApply', 'clearDemo', 'clearDemoGo', 'clearAll'];
+  'restoreText', 'restoreApply', 'clearDemo', 'clearDemoGo', 'clearAll',
+  'dayStartSave', 'dayStartEdit', 'dayStartLater'];
 function writeOK(act) {
   if (myRole() !== 'accountant') return true;
   return WRITE_ACTS.indexOf(act) < 0;
@@ -1465,6 +1565,7 @@ function doLogin() {
   state.tab = 'home';
   render();
   toast('أهلاً ' + ROLES[role].name);
+  dayStartCheck();
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -2683,23 +2784,80 @@ function viewStock() {
 
 /* سطر متغير في نافذة الصنف: لون ومقاس وكمية + سعر قطاعي وسعر جملة وسعر شراء.
    خانة السعر بتفضل فاضية لو المتغير بياخد سعر المنتج، وبتبقى مليانة لو ليه سعر خاص. */
-function varRowHTML(v, prod) {
-  const phR = prod && pRetail(prod) ? (pRetail(prod) / 100).toFixed(2) : '';
-  const phW = prod && pWhole(prod) ? (pWhole(prod) / 100).toFixed(2) : '';
-  const phB = prod && prod.buy ? (prod.buy / 100).toFixed(2) : '';
-  return `<div class="vrow-edit" data-vid="${v ? v.id : ''}">
-    <input class="vc" value="${v ? esc(v.color || '') : ''}" placeholder="اللون" list="colorsDL">
-    <input class="vs" value="${v ? esc(v.size || '') : ''}" placeholder="المقاس" list="sizesDL">
-    <input class="vq n" inputmode="numeric" value="${v ? v.qty : ''}" placeholder="كمية">
-    <button class="del-btn" data-act="varRowDel" aria-label="حذف">×</button>
-    <input class="vp n" inputmode="decimal" value="${v && (v.sellOwn || (prod && v.sell && v.sell !== pRetail(prod))) ? (v.sell / 100).toFixed(2) : ''}" placeholder="${phR ? 'قطاعي ' + phR : 'سعر قطاعي'}" title="سعر القطاعي للمتغير">
-    <input class="vpw n" inputmode="decimal" value="${v && (v.sellWOwn || (prod && v.sellW && v.sellW !== pWhole(prod))) ? (v.sellW / 100).toFixed(2) : ''}" placeholder="${phW ? 'جملة ' + phW : 'سعر جملة'}" title="سعر الجملة للمتغير">
-    <input class="vb n" inputmode="decimal" value="${v && (v.buyOwn || (prod && v.buy && v.buy !== prod.buy)) ? (v.buy / 100).toFixed(2) : ''}" placeholder="${phB ? 'شراء ' + phB : 'سعر الشراء'}" title="سعر الشراء للمتغير">
-  </div>`;
+/* ─── نموذج المنتج: المقاسات بتتكتب مرة واحدة، وكل لون سطر فيه كل المقاسات ───
+   PRODFORM هي الحالة اللي شغالة جوه النموذج: المقاسات + الألوان + خانات كل خلية.
+   بنقرأ اللي في الشاشة قبل أي إعادة رسم عشان اللي المستخدم كتبه ميتضيعش. */
+let PRODFORM = null;
+
+function prodFormInit(p) {
+  const sizes = [];
+  ((p && Array.isArray(p.sizes)) ? p.sizes : []).forEach(x => { if (x && sizes.indexOf(x) < 0) sizes.push(x); });
+  (p ? (p.variants || []) : []).forEach(v => { if (v.size && sizes.indexOf(v.size) < 0) sizes.push(v.size); });
+  const rows = [];
+  (p ? (p.variants || []) : []).forEach(v => {
+    const col = v.color || '';
+    let row = rows.filter(r => r.color === col)[0];
+    if (!row) { row = { color: col, cells: {} }; rows.push(row); }
+    row.cells[v.size || ''] = { qty: v.qty, sell: v.sell, sellW: v.sellW, buy: v.buy, sellOwn: !!v.sellOwn, sellWOwn: !!v.sellWOwn, buyOwn: !!v.buyOwn, vid: v.id };
+  });
+  if (!rows.length) rows.push({ color: '', cells: {} });
+  PRODFORM = { sizes: sizes, rows: rows, pid: p ? p.id : '' };
 }
-function varRowsHTML(vars, prod) {
-  const list = (vars && vars.length) ? vars : [null];
-  return list.map(v => varRowHTML(v, prod)).join('');
+/* قراءة اللي في الشاشة دلوقتي (المقاسات + أسماء الألوان + خانات الكميات والأسعار) */
+function prodFormSync() {
+  const f = PRODFORM;
+  if (!f) return;
+  const si = $('#fSizes');
+  if (si) f.sizes = String(si.value || '').split(/[\s,،]+/).map(x => x.trim()).filter(Boolean);
+  document.querySelectorAll('#prodGrid .pc').forEach(el => {
+    const ri = parseInt(el.getAttribute('data-row'), 10);
+    if (f.rows[ri]) f.rows[ri].color = String(el.value || '').trim();
+  });
+  document.querySelectorAll('#prodGrid .pg-cell input').forEach(el => {
+    const ri = parseInt(el.getAttribute('data-row'), 10);
+    const sz = el.getAttribute('data-s');
+    const k = el.getAttribute('data-k');
+    const row = f.rows[ri];
+    if (!row) return;
+    if (!row.cells[sz]) row.cells[sz] = {};
+    /* الكمية بتتخزن زي ما هي، والأسعار بتتحول لقروش على طول عشان إعادة الرسم متلخبطش الأرقام */
+    row.cells[sz][k] = (k === 'qty') ? el.value : (String(el.value).trim() === '' ? '' : P(el.value));
+  });
+}
+/* جدول الكتابة السريعة: صفوف = ألوان، أعمدة = مقاسات، وكل خلية كميتها وسعرها */
+function prodGridHTML() {
+  const f = PRODFORM;
+  const prod = f && f.pid ? findProduct(f.pid) : null;
+  const phS = prod && pRetail(prod) ? (pRetail(prod) / 100).toFixed(0) : 'قطاعي';
+  const phW = prod && pWhole(prod) ? (pWhole(prod) / 100).toFixed(0) : 'جملة';
+  if (!f.sizes.length) {
+    return '<div class="hint">اكتب المقاسات فوق الأول (مثال: 30 32 34 36)، وبعد كده املا الكميات لكل لون.</div>';
+  }
+  let h = '<div class="pg-wrap"><table class="pg"><thead><tr><th class="pg-c">اللون</th>' +
+    f.sizes.map(sz => '<th>' + esc(sz) + '</th>').join('') + '<th class="pg-x"></th></tr></thead><tbody>';
+  f.rows.forEach((row, ri) => {
+    h += '<tr><td class="pg-c"><input class="pc" data-row="' + ri + '" value="' + esc(row.color || '') + '" placeholder="اللون" list="colorsDL"></td>';
+    f.sizes.forEach(sz => {
+      const c = row.cells[sz] || {};
+      const qv = (c.qty === 0 || c.qty) ? String(c.qty) : '';
+      const hasS = c.sell !== '' && c.sell != null && isFinite(Number(c.sell)) && Number(c.sell) > 0;
+      const hasW = c.sellW !== '' && c.sellW != null && isFinite(Number(c.sellW)) && Number(c.sellW) > 0;
+      const sOwn = hasS && (!prod || Number(c.sell) !== pRetail(prod));
+      const wOwn = hasW && (!prod || Number(c.sellW) !== pWhole(prod));
+      h += '<td class="pg-cell">' +
+        '<input class="cq n" inputmode="numeric" data-row="' + ri + '" data-s="' + esc(sz) + '" data-k="qty" value="' + esc(qv) + '" placeholder="كمية" aria-label="كمية">' +
+        '<input class="cp n" inputmode="decimal" data-row="' + ri + '" data-s="' + esc(sz) + '" data-k="sell" value="' + (sOwn ? (Number(c.sell) / 100).toFixed(2) : '') + '" placeholder="' + esc(phS) + '" title="سعر القطاعي" aria-label="سعر قطاعي">' +
+        '<input class="cw n" inputmode="decimal" data-row="' + ri + '" data-s="' + esc(sz) + '" data-k="sellW" value="' + (wOwn ? (Number(c.sellW) / 100).toFixed(2) : '') + '" placeholder="' + esc(phW) + '" title="سعر الجملة" aria-label="سعر جملة">' +
+        '</td>';
+    });
+    h += '<td class="pg-x"><button class="del-btn" data-act="prodColorDel" data-row="' + ri + '" aria-label="امسح اللون">×</button></td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function prodGridRefresh() {
+  prodFormSync();
+  const g = $('#prodGrid');
+  if (g) g.innerHTML = prodGridHTML();
 }
 function dlHTML() {
   const colors = []; const sizes = [];
@@ -2709,28 +2867,53 @@ function dlHTML() {
 }
 function prodModal(id) {
   const p = id ? findProduct(id) : null;
-  const vars = p ? (p.variants || []) : [];
+  prodFormInit(p);
   openModal(p ? 'تعديل صنف' : 'صنف جديد',
     `<div class="field"><label>اسم الصنف *</label><input id="fName" value="${p ? esc(p.name) : ''}" placeholder="مثال: بنطلون جبردين"></div>
     <div class="two">
       <div class="field"><label>سعر الشراء (ج.م)</label><input id="fBuy" inputmode="decimal" value="${p ? (p.buy / 100).toFixed(2) : ''}" placeholder="0"></div>
-      <div class="field"><label>سعر القطاعي (ج.م)</label><input id="fSell" inputmode="decimal" value="${p ? (pRetail(p) / 100).toFixed(2) : ''}" placeholder="0"></div>
+      <div class="field"><label>الوحدة</label><input id="fUnit" value="${p ? esc(p.unit || '') : ''}" placeholder="قطعة / دستة / كرتونة"></div>
     </div>
-    <div class="field"><label>سعر الجملة (ج.م) — لو سايبه فاضي بياخد سعر القطاعي</label><input id="fSellW" inputmode="decimal" value="${p && p.sellW ? (p.sellW / 100).toFixed(2) : ''}" placeholder="${p ? (pRetail(p) / 100).toFixed(2) : '0'}"></div>
-    <div class="field"><label>الوحدة</label><input id="fUnit" value="${p ? esc(p.unit || '') : ''}" placeholder="قطعة / دستة / كرتونة"></div>
+    <div class="two">
+      <div class="field"><label>سعر القطاعي الافتراضي (ج.م)</label><input id="fSell" inputmode="decimal" value="${p ? (pRetail(p) / 100).toFixed(2) : ''}" placeholder="0"></div>
+      <div class="field"><label>سعر الجملة الافتراضي (ج.م)</label><input id="fSellW" inputmode="decimal" value="${p && p.sellW ? (p.sellW / 100).toFixed(2) : ''}" placeholder="${p ? (pRetail(p) / 100).toFixed(2) : '0'}"></div>
+    </div>
+    <div class="field"><label>المقاسات — اكتبها مرة واحدة وافصل بينها بمسافة أو فاصلة</label>
+      <input id="fSizes" data-inp="fSizes" value="${esc((PRODFORM.sizes || []).join(' '))}" placeholder="مثال: 30 32 34 36" list="sizesDL"></div>
     <div class="divider"></div>
     <div class="row" style="justify-content:space-between;margin-bottom:6px">
       <b style="font-size:13.5px">الألوان والمقاسات</b>
-      <button class="btn sm" data-act="varRowAdd">+ سطر جديد</button>
+      <button class="btn sm" data-act="prodColorAdd">+ لون</button>
     </div>
-    <div id="varRows">${varRowsHTML(vars, p)}</div>
+    <div id="prodGrid">${prodGridHTML()}</div>
     ${dlHTML()}
-    <div class="hint mt8">كل سطر لون ومقاس بكميته وسعره. سعر القطاعي والجملة لو سبتهيم فاضيين بياخدوا سعر المنتج، ولو كتبت سعر بيبقى للمتغير ده بس. تغيير سعر السطر في الفاتورة مش بيغيّر سعر المتغير هنا.</div>
+    <div class="hint mt8">كل لون سطر، وكل مقاس فيه خاناته: الكمية، سعر القطاعي، سعر الجملة. لو سبت خانة سعر فاضية بياخد السعر الافتراضي اللي فوق. سعر الشراء على مستوى المنتج. لو ضفت مقاس جديد فوق بيظهر على طول في كل الألوان.</div>
     <button class="btn primary block lg mt8" data-act="prodSave" data-id="${p ? p.id : ''}">حفظ</button>
     ${p ? `<button class="btn danger block mt8" data-act="prodDel" data-id="${p.id}">مسح الصنف</button>` : ''}`);
+  const m = document.querySelector('#modalRoot .modal');
+  if (m) m.classList.add('wide');
   setTimeout(() => { const el = $('#fName'); if (el) el.focus(); }, 80);
 }
+function prodColorAdd() {
+  prodFormSync();
+  PRODFORM.rows.push({ color: '', cells: {} });
+  const g = $('#prodGrid');
+  if (g) g.innerHTML = prodGridHTML();
+  const ins = document.querySelectorAll('#prodGrid .pc');
+  const last = ins[ins.length - 1];
+  if (last) { last.focus(); try { last.scrollIntoView({ block: 'center' }); } catch (e) { } }
+}
+function prodColorDel(el) {
+  prodFormSync();
+  const ri = parseInt(el.getAttribute('data-row'), 10);
+  PRODFORM.rows.splice(ri, 1);
+  if (!PRODFORM.rows.length) PRODFORM.rows.push({ color: '', cells: {} });
+  const g = $('#prodGrid');
+  if (g) g.innerHTML = prodGridHTML();
+}
 function prodSave(id) {
+  prodFormSync();
+  const f = PRODFORM;
   const name = ($('#fName').value || '').trim();
   const unit = ($('#fUnit').value || '').trim();
   const buy = P($('#fBuy').value);
@@ -2738,35 +2921,41 @@ function prodSave(id) {
   const sellW = P($('#fSellW').value) || sell;
   if (!name) { toast('اكتب اسم الصنف', 'bad'); return; }
   if (sell <= 0 && sellW <= 0) { toast('اكتب سعر البيع', 'bad'); return; }
-  const rows = [].slice.call(document.querySelectorAll('#varRows .vrow-edit')).map(r => ({
-    vid: r.getAttribute('data-vid') || '',
-    color: (r.querySelector('.vc').value || '').trim(),
-    size: (r.querySelector('.vs').value || '').trim(),
-    qty: Math.max(0, Math.round(parseNum(r.querySelector('.vq').value))),
-    price: (r.querySelector('.vp').value || '').trim(),
-    priceW: (r.querySelector('.vpw').value || '').trim(),
-    cost: (r.querySelector('.vb').value || '').trim()
-  })).filter(r => r.color || r.size || r.qty > 0 || r.price || r.priceW || r.cost);
-  if (!rows.length) { toast('ضيف لون أو مقاس واحد على الأقل', 'bad'); return; }
+  if (!f.sizes.length) { toast('اكتب المقاسات الأول (مثال: 30 32 34 36)', 'bad'); return; }
+  /* بنكوّن المتغيرات من الخلايا اللي فيها كمية أو سعر، أو كانت محفوظة قبل كده */
+  const made = [];
+  f.rows.forEach(row => {
+    f.sizes.forEach(sz => {
+      const c = row.cells[sz] || {};
+      const qty = Math.max(0, Math.round(parseNum(c.qty)));
+      const pSell = (c.sell !== '' && c.sell != null && isFinite(Number(c.sell))) ? Math.round(Number(c.sell)) : 0;
+      const pWhole = (c.sellW !== '' && c.sellW != null && isFinite(Number(c.sellW))) ? Math.round(Number(c.sellW)) : 0;
+      const touched = !!c.vid || qty > 0 || !!c.sell || !!c.sellW;
+      if (!touched) return;
+      made.push({ color: (row.color || '').trim(), size: sz, qty: qty, sell: pSell, sellW: pWhole, vid: c.vid || '', buy: c.buy });
+    });
+  });
+  if (!made.length) { toast('املا كمية أو سعر لمقاس واحد على الأقل', 'bad'); return; }
   let p = id ? findProduct(id) : null;
   if (!p) {
-    p = { id: uid(), name: name, unit: unit, buy: buy, sell: sell, sellW: sellW, created: nowLocal(), variants: [] };
+    p = { id: uid(), name: name, unit: unit, buy: buy, sell: sell, sellW: sellW, sizes: [], created: nowLocal(), variants: [] };
     db.products.push(p);
   }
   p.name = name; p.unit = unit; p.buy = buy; p.sell = sell || sellW; p.sellW = sellW;
+  p.sizes = f.sizes.slice();
   if (!Array.isArray(p.variants)) p.variants = [];
   const keep = [];
-  rows.forEach(r => {
-    let v = r.vid ? p.variants.filter(x => x.id === r.vid)[0] : null;
+  made.forEach(m => {
+    let v = m.vid ? p.variants.filter(x => x.id === m.vid)[0] : null;
+    if (!v) v = p.variants.filter(x => (x.color || '') === m.color && (x.size || '') === m.size)[0];
     if (!v) { v = { id: uid(), pid: p.id, created: nowLocal() }; p.variants.push(v); }
-    v.pid = p.id; v.name = name; v.color = r.color; v.size = r.size; v.qty = r.qty;
-    /* سعر المتغير: لو مكتوب ومختلف عن سعر المنتج بيبقى سعره هو؛ لو فاضي أو زي المنتج بيتبع سعر المنتج */
-    const sOwn = !!r.price && P(r.price) !== p.sell;
-    const wOwn = !!r.priceW && P(r.priceW) !== p.sellW;
-    const bOwn = !!r.cost && P(r.cost) !== buy;
-    v.sell = sOwn ? P(r.price) : p.sell; v.sellOwn = sOwn;
-    v.sellW = wOwn ? P(r.priceW) : p.sellW; v.sellWOwn = wOwn;
-    v.buy = bOwn ? P(r.cost) : buy; v.buyOwn = bOwn;
+    v.pid = p.id; v.name = name; v.color = m.color; v.size = m.size; v.qty = m.qty;
+    /* سعر الخلية: لو مكتوب ومختلف عن الافتراضي بيبقى سعره هو؛ لو فاضي بيتبع سعر المنتج */
+    const sOwn = !!m.sell && m.sell !== p.sell;
+    const wOwn = !!m.sellW && m.sellW !== p.sellW;
+    v.sell = m.sell || p.sell; v.sellOwn = sOwn;
+    v.sellW = m.sellW || p.sellW; v.sellWOwn = wOwn;
+    if (m.buy) { v.buy = m.buy; v.buyOwn = m.buy !== buy; } else { v.buy = buy; v.buyOwn = false; }
     keep.push(v.id);
   });
   p.variants = p.variants.filter(v => keep.indexOf(v.id) >= 0);
@@ -2787,31 +2976,26 @@ function prodDel(pid) {
       closeModal(); render(); toast('تم المسح');
     });
 }
-function varRowAdd() {
-  const box = $('#varRows');
-  if (box) { box.insertAdjacentHTML('beforeend', varRowHTML(null)); const rows = box.querySelectorAll('.vrow-edit'); const last = rows[rows.length - 1]; if (last) last.querySelector('.vc').focus(); }
-}
-function varRowDel(el) {
-  const row = el && el.closest ? el.closest('.vrow-edit') : null;
-  if (row) row.remove();
-}
+/* تعديل متغير واحد من شاشة المخزون: بيفتح النموذج وينط للسطر بتاعه */
 function varEdit(vid) {
   const p = findVarProduct(vid);
   if (!p) return;
+  const v = findProd(vid);
   prodModal(p.id);
   setTimeout(() => {
-    const row = document.querySelector('#varRows .vrow-edit[data-vid="' + vid + '"]');
-    if (row) { try { row.scrollIntoView({ block: 'center' }); } catch (e) { } row.querySelector('.vq').focus(); }
-  }, 90);
+    const idx = (PRODFORM.rows || []).map(r => r.color || '').indexOf((v && v.color) || '');
+    const ins = document.querySelectorAll('#prodGrid .pc');
+    if (ins[idx]) { try { ins[idx].scrollIntoView({ block: 'center' }); } catch (e) { } }
+    const cell = document.querySelector('#prodGrid .cq[data-row="' + idx + '"][data-s="' + String((v && v.size) || '').replace(/"/g, '') + '"]');
+    if (cell) cell.focus();
+  }, 120);
 }
+/* «+ لون / مقاس» من شاشة المخزون: بيفتح النموذج ويضيف لون جديد */
 function varNew(pid) {
   const p = findProduct(pid);
   if (!p) return;
   prodModal(pid);
-  setTimeout(() => {
-    const box = $('#varRows');
-    if (box) { box.insertAdjacentHTML('beforeend', varRowHTML(null)); const rows = box.querySelectorAll('.vrow-edit'); const last = rows[rows.length - 1]; if (last) last.querySelector('.vc').focus(); }
-  }, 60);
+  setTimeout(() => { prodColorAdd(); }, 80);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -3599,15 +3783,33 @@ function printReport() {
 function closeData(date) {
   const d = date || todayISO();
   let cash = 0, credit = 0, retail = 0, whole = 0, nInv = 0, creditDown = 0;
+  /* byPay: الفلوس اللي اتحصّلت النهارده لكل طريقة دفع (مبيعات نقدي كاملة + عرابين الآجل + دفعات العملاء) */
+  const byPay = {}; PAY_METHODS.forEach(m => { byPay[m.id] = 0; });
+  let salesCash = 0, collCash = 0;   /* اللي دخل الدرج كاش من المبيعات ومن التحصيلات، كل واحد لوحده */
   db.invoices.forEach(i => {
     if (!inRange(i.date, d, d)) return;
     nInv++;
-    if (i.type === 'cash') cash += i.total; else { credit += i.total; creditDown += (i.paid || 0); }
+    const k = i.pay || 'cash';
+    if (i.type === 'cash') {
+      cash += i.total;
+      byPay[k] = (byPay[k] || 0) + i.total;
+      if (k === 'cash') salesCash += i.total;
+    } else {
+      credit += i.total; creditDown += (i.paid || 0);
+      byPay[k] = (byPay[k] || 0) + (i.paid || 0);
+      if (k === 'cash') collCash += (i.paid || 0);
+    }
     if (i.mode === 'whole') whole += i.total; else retail += i.total;
   });
   /* التحصيلات: دفعات العملاء على فواتير آجل + العرابين اللي دخلت مع فواتير آجل النهارده */
   let pays = 0;
-  db.payments.forEach(p => { if (inRange(p.date, d, d)) pays += p.amount; });
+  db.payments.forEach(p => {
+    if (!inRange(p.date, d, d)) return;
+    pays += p.amount;
+    const k = p.pay || 'cash';
+    byPay[k] = (byPay[k] || 0) + p.amount;
+    if (k === 'cash') collCash += p.amount;
+  });
   const collections = pays + creditDown;
   let exp = 0;
   db.expenses.forEach(e => { if (inRange(e.date, d, d)) exp += e.amount; });
@@ -3620,12 +3822,23 @@ function closeData(date) {
     const inv = db.invoices.filter(x => x.id === r.invoiceId)[0];
     if (!inv || inv.type === 'cash') retCash += r.total;
   });
-  let supPaid = 0;
-  db.purchases.forEach(p => { if (inRange(p.date, d, d)) supPaid += (p.paid || 0); });
-  db.supPays.forEach(p => { if (inRange(p.date, d, d)) supPaid += p.amount; });
+  /* مدفوع للموردين: الكاش بس اللي بيطلع من الدرج، والدفعات الإلكترونية بتظهر في «مش في الدرج»
+     (الدفعة اللي بتتسجل مع فاتورة الشراء مش فيها طريقة دفع، فبنحسبها كاش) */
+  let supPaid = 0, supCash = 0, supElec = 0;
+  db.purchases.forEach(p => { if (!inRange(p.date, d, d)) return; supPaid += (p.paid || 0); supCash += (p.paid || 0); });
+  db.supPays.forEach(p => {
+    if (!inRange(p.date, d, d)) return;
+    supPaid += p.amount;
+    if ((p.pay || 'cash') === 'cash') supCash += p.amount; else supElec += p.amount;
+  });
+  /* التحصيل الإلكتروني = كل حاجة اتدفعت بغير الكاش */
+  let eIn = 0;
+  PAY_METHODS.forEach(m => { if (m.id !== 'cash') eIn += (byPay[m.id] || 0); });
+  const payTotal = PAY_METHODS.reduce((a, m) => a + (byPay[m.id] || 0), 0);
   const sales = cash + credit;
   const hasMove = nInv > 0 || collections > 0 || exp > 0 || retTotal > 0 || rev > 0 || supPaid > 0;
-  return { date: d, cash, credit, sales, retail, whole, nInv, pays, creditDown, collections, exp, rev, retTotal, retCash, supPaid, hasMove };
+  return { date: d, cash, credit, sales, retail, whole, nInv, pays, creditDown, collections, exp, rev, retTotal, retCash,
+           supPaid, supCash, supElec, salesCash, collCash, byPay, payTotal, eIn, hasMove };
 }
 /* التقفيل المحفوظ لتاريخ معيّن (لو موجود) */
 function closeFor(date) { return (db.closes || []).filter(c => c.date === date)[0]; }
@@ -3641,13 +3854,14 @@ function closeKV(k, v, cls) { return `<div class="kv"><span>${esc(k)}</span><spa
 /* ملخص التقفيل: الأرقام + المتوقع + الفرق. بيتحدّث لوحده مع الكتابة من غير ما الشاشة تترسم تاني. */
 function closeSumHTML(date) {
   const c = closeData(date);
-  const start = P(state.closeStart) || 0;
-  /* الدرج: كل حاجة بتتحرك كاش بتدخل بالاتجاه الصح */
-  const expected = start + c.cash + c.collections + c.rev - c.exp - c.retCash - c.supPaid;
+  const start = P(closeStartVal(date)) || 0;
+  /* الدرج كاش بس: كل حاجة بتتحرك كاش بتدخل بالاتجاه الصح، والفيزا وفودافون كاش وإنستاباي بره الحساب */
+  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
   const counted = state.closeCount === '' ? null : P(state.closeCount);
   const diff = counted === null ? null : counted - expected;
   const diffTxt = diff === null ? '—' : (diff === 0 ? 'مطابق تمامًا' : (diff > 0 ? 'زيادة ' + money(diff) : 'عجز ' + money(-diff)));
   const diffCol = diff === null ? '#33475f' : diff === 0 ? '#1b7f4b' : diff > 0 ? '#8a5a00' : '#b02a24';
+  const eNet = c.eIn - c.supElec;
   let h = '<div class="card"><h3>حركة اليوم <span class="sub">' + dShort(date) + '</span></h3>';
   if (!c.hasMove) {
     h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>مفيش حركة في اليوم ده</b>مفيش فواتير ولا تحصيلات ولا مصروفات ولا مرتجعات في ' + dShort(date) + '. لو الدرج فيه كاش من إمبارح، اكتبه في «كاش بداية اليوم» وسجّل التقفيل.</div></div>';
@@ -3662,27 +3876,128 @@ function closeSumHTML(date) {
       statCard('المصروفات', egp(c.exp), 'خارج من الدرج', c.exp ? 'bad' : '') +
       statCard('المرتجعات', egp(c.retTotal), 'منها كاش ' + money(c.retCash), c.retTotal ? 'warn' : '') +
       '</div>';
-    h += '<div class="card" style="box-shadow:none;background:#f8fafc;margin-top:10px">' +
-      closeKV('كاش بداية اليوم', money(start)) +
-      closeKV('+ مبيعات نقدية', money(c.cash)) +
-      closeKV('+ تحصيلات من العملاء', money(c.collections)) +
-      closeKV('+ إيرادات تانية', money(c.rev)) +
-      closeKV('− مصروفات', money(c.exp)) +
-      closeKV('− مرتجعات نقدية', money(c.retCash)) +
-      closeKV('− مدفوع للموردين', money(c.supPaid)) +
-      '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>الكاش المتوقع في الدرج</b></span><span class="n" style="font-weight:800;font-size:16px">' + egp(expected) + '</span></div>' +
-      '</div>';
   }
-  h += '<div class="two mt8">' +
-    '<div class="field" style="margin:0"><label>كاش بداية اليوم (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeStart" value="' + esc(state.closeStart) + '" placeholder="0"></div>' +
-    '<div class="field" style="margin:0"><label>الكاش اللي عدّيته فعلاً (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeCount" value="' + esc(state.closeCount) + '" placeholder="0"></div>' +
+  /* كل طريقة دفع ومبلغها — بتظهر كلها حتى لو صفر */
+  h += '<div class="card"><h3>التحصيل لكل طريقة دفع <span class="sub">النهارده</span></h3>' +
+    PAY_METHODS.map(m => `<div class="kv"><span>${esc(m.name)}${m.id === 'cash' ? ' <span class="mini">جوه الدرج</span>' : ' <span class="mini">مش في الدرج</span>'}</span><span class="n">${egp(c.byPay[m.id] || 0)}</span></div>`).join('') +
+    '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>إجمالي التحصيل</b></span><span class="n"><b>' + egp(c.payTotal) + '</b></span></div>' +
+    '<div class="hint">المبلغ ده = مبيعات نقدي كاملة + عرابين الفواتير الآجلة + دفعات العملاء، مقسوم على طريقة الدفع اللي في الفاتورة.</div></div>';
+  /* حساب الدرج: كاش بس */
+  h += '<div class="card"><h3>الدرج <span class="sub">كاش بس</span></h3>' +
+    closeKV('كاش بداية اليوم', money(start)) +
+    closeKV('+ مبيعات كاش', money(c.salesCash)) +
+    closeKV('+ تحصيلات كاش', money(c.collCash)) +
+    closeKV('+ إيرادات تانية', money(c.rev)) +
+    closeKV('− مصروفات', money(c.exp)) +
+    closeKV('− مرتجعات نقدية', money(c.retCash)) +
+    closeKV('− مدفوع للموردين كاش', money(c.supCash)) +
+    '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>الكاش المتوقع في الدرج</b></span><span class="n" style="font-weight:800;font-size:16px">' + egp(expected) + '</span></div>' +
     '</div>';
+  /* اللي بره الدرج */
+  h += '<div class="card"><h3>مش في الدرج <span class="sub">تحصيلات إلكترونية</span></h3>' +
+    PAY_METHODS.filter(m => m.id !== 'cash').map(m => closeKV(m.name, money(c.byPay[m.id] || 0))).join('') +
+    (c.supElec ? closeKV('− مدفوع للموردين إلكتروني', money(c.supElec)) : '') +
+    '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>إجمالي مش في الدرج</b></span><span class="n"><b>' + egp(eNet) + '</b></span></div>' +
+    '<div class="hint">الفيزا وفودافون كاش وإنستاباي مش بتدخل حساب الدرج، عشان كده مش بتأثر في المتوقع.</div></div>';
+  h += '<div class="two mt8">' +
+    '<div class="field" style="margin:0"><label>كاش بداية اليوم (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeStart" value="' + esc(closeStartVal(date)) + '" placeholder="0"></div>' +
+    '<div class="field" style="margin:0"><label>الكاش اللي عدّيته فعلاً (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeCount" value="' + esc(state.closeCount) + '" placeholder="0"></div>' +
+    '</div>' +
+    '<button class="btn sm mt8" data-act="dayStartEdit">تعديل كاش بداية اليوم</button>';
   h += '<div class="card" style="box-shadow:none;background:#fff;margin-top:10px;border:1px solid var(--line)">' +
     '<div class="kv"><span>المتوقع</span><span class="n">' + egp(expected) + '</span></div>' +
     '<div class="kv"><span>اللي عدّيته</span><span class="n">' + (counted === null ? '—' : egp(counted)) + '</span></div>' +
     '<div class="kv"><span><b>الفرق</b></span><span class="n" style="font-weight:800;color:' + diffCol + '">' + diffTxt + '</span></div>' +
-    '</div></div>';
+    '</div>' +
+    '</div>';
   return h;
+}
+/* ────────────────────────────────────────────────────────────────────
+   القسم: الوضع الليلي
+   إيه اللي بيحصل هنا: بنحفظ اختيار المستخدم في الجهاز نفسه (localStorage) مش في
+   ملف البيانات، وبنجيب الحالة أول ما البرنامج يفتح. الزرار في الشريط العلوي جنب الترس.
+   الدوال: themeGet ، themeApply ، themeToggle
+   ────────────────────────────────────────────────────────────────── */
+const THEME_KEY = 'elmona_theme';
+const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+function themeGet() { try { return localStorage.getItem(THEME_KEY) === 'dark'; } catch (e) { return false; } }
+/* بيقلب الوضع ويحفظه، ويغيّر شكل الزرار (شمس/قمر) */
+function themeApply(on) {
+  const dark = !!on;
+  document.documentElement.classList.toggle('dark', dark);
+  const b = $('#btnTheme');
+  if (b) {
+    b.innerHTML = dark ? ICON_SUN : ICON_MOON;
+    b.setAttribute('title', dark ? 'الوضع النهاري' : 'الوضع الليلي');
+    b.setAttribute('aria-label', dark ? 'الوضع النهاري' : 'الوضع الليلي');
+  }
+  try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) { }
+}
+function themeToggle() {
+  const now = !document.documentElement.classList.contains('dark');
+  themeApply(now);
+  if (state.tab === 'settings') render();
+  toast(now ? 'الوضع الليلي' : 'الوضع النهاري');
+}
+
+/* ────────────────────────────────────────────────────────────────────
+   القسم: كاش بداية اليوم
+   إيه اللي بيحصل هنا: أول فتح للبرنامج في يوم جديد بنسأل المستخدم: الدرج فيه كاش قد إيه
+   أول اليوم؟ بنقترح آخر كاش عدّه في تقفيل سابق. القيمة بتتحفظ مع اليوم (db.dayStart)
+   وبتظهر لوحدها في شاشة تقفيل اليوم، وينفع يعدلها من هناك في أي وقت.
+   الدوال: lastCountedCash ، dayStartToday ، closeStartVal ، dayStartModal ، dayStartSave ،
+   dayStartLater ، dayStartCheck
+   ────────────────────────────────────────────────────────────────── */
+/* آخر كاش عدّه المستخدم بيده في أي تقفيل محفوظ (أحدث تاريخ) */
+function lastCountedCash() {
+  const l = (db.closes || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return l.length ? (l[l.length - 1].counted || 0) : 0;
+}
+function dayStartToday() { return (db.dayStart && db.dayStart.date === todayISO()) ? db.dayStart.amount : null; }
+/* كاش بداية اليوم اللي بيتعرض في التقفيل: اللي المستخدم كتبه دلوقتي، وإلا المحفوظ لليوم ده */
+function closeStartVal(date) {
+  if (state.closeStart !== '' && state.closeStart != null) return state.closeStart;
+  const d = date || todayISO();
+  if (db.dayStart && db.dayStart.date === d) return (db.dayStart.amount / 100).toFixed(2);
+  return '';
+}
+function dayStartModal(edit) {
+  const cur = dayStartToday();
+  const def = cur != null ? cur : (db.dayStart ? db.dayStart.amount : lastCountedCash());
+  const last = lastCountedCash();
+  openModal(edit ? 'تعديل كاش بداية اليوم' : 'كاش بداية اليوم',
+    '<div class="hint" style="margin-bottom:10px">اكتب الكاش اللي في الدرج أول اليوم (الفكة والبداية). البرنامج هيحسب عليه الدرج في تقفيل ' + dShort(todayISO()) + '.</div>' +
+    '<div class="field"><label>كاش بداية اليوم (ج.م)</label><input class="n" id="dsAmt" inputmode="decimal" value="' + (def ? (def / 100).toFixed(2) : '') + '" placeholder="0"></div>' +
+    '<div class="hint">' + (last ? 'آخر كاش عدّه في تقفيل سابق: ' + money(last) + ' — تقدر تغيّره.' : 'مفيش تقفيل سابق لسه، اكتب اللي في الدرج.') + '</div>' +
+    '<div class="btn-row mt8"><button class="btn primary" data-act="dayStartSave">حفظ</button>' +
+    '<button class="btn" data-act="dayStartLater">بعدين</button></div>');
+  setTimeout(() => { const el = $('#dsAmt'); if (el) { el.focus(); if (el.select) el.select(); } }, 90);
+}
+function dayStartSave() {
+  const el = $('#dsAmt');
+  const raw = el ? String(el.value).trim() : '';
+  if (raw === '') { toast('اكتب المبلغ (أو صفر لو الدرج فاضي)', 'bad'); return; }
+  const amt = P(raw);
+  if (!(amt >= 0)) { toast('المبلغ غلط', 'bad'); return; }
+  db.dayStart = { date: todayISO(), amount: amt };
+  db.dayStartAsked = todayISO();
+  if (!save()) return failSave();
+  state.closeStart = '';
+  closeModal(); render();
+  toast('تم حفظ كاش بداية اليوم: ' + money(amt), 'ok');
+}
+/* «بعدين»: بنسجل إننا سألنا النهارده عشان ما نزعجوش تاني، من غير ما نحفظ مبلغ */
+function dayStartLater() {
+  db.dayStartAsked = todayISO();
+  save();
+  closeModal();
+}
+/* بتتنادى أول ما البرنامج يفتح وبعد تسجيل الدخول: أول مرة بس في اليوم، وللمدير بس */
+function dayStartCheck() {
+  if (!SESSION || !isAdmin()) return;
+  if (db.dayStartAsked === todayISO()) return;
+  dayStartModal(false);
 }
 
 function viewClose() {
@@ -3755,17 +4070,21 @@ function viewClose() {
 function closeSave(date) {
   const c = closeData(date);
   if (closeFor(date)) { toast('اليوم ده متقفل ومحفوظ بالفعل', 'bad'); return; }
-  const start = P(state.closeStart) || 0;
+  const start = P(closeStartVal(date)) || 0;
   const counted = state.closeCount === '' ? null : P(state.closeCount);
   if (counted === null) { toast('اكتب الكاش اللي عدّيته الأول', 'bad'); return; }
-  const expected = start + c.cash + c.collections + c.rev - c.exp - c.retCash - c.supPaid;
+  /* الدرج كاش بس — نفس معادلة الشاشة بالحرف */
+  const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
   const noteEl = $('#closeNote');
   const rec = {
     id: uid(), date: date, at: nowLocal(), byName: (SESSION && SESSION.name) || '',
     startCash: start, expected: expected, counted: counted, diff: counted - expected,
     sales: c.sales, retail: c.retail, whole: c.whole, cash: c.cash, credit: c.credit,
     collections: c.collections, exp: c.exp, retTotal: c.retTotal, retCash: c.retCash,
-    nInv: c.nInv, rev: c.rev, supPaid: c.supPaid, note: noteEl ? noteEl.value.trim() : ''
+    nInv: c.nInv, rev: c.rev, supPaid: c.supPaid, note: noteEl ? noteEl.value.trim() : '',
+    /* تفصيل طرق الدفع وقت التقفيل، عشان الريسيت وA4 يفضلوا زي ما اتحفظوا */
+    byPay: c.byPay, payTotal: c.payTotal, salesCash: c.salesCash, collCash: c.collCash,
+    supCash: c.supCash, supElec: c.supElec, eIn: c.eIn
   };
   db.closes.push(rec);
   if (!save()) return failSave();
@@ -3780,6 +4099,11 @@ function closeById(id) { return (db.closes || []).filter(c => c.id === id || c.d
 function closeReceiptHTML(c) {
   const row = (k, v, bold) => `<div class="r-row${bold ? ' big' : ''}"><span class="k">${esc(k)}</span><b class="n">${v}</b></div>`;
   const diffTxt = c.diff === 0 ? 'مطابق' : (c.diff > 0 ? 'زيادة ' + money(c.diff) : 'عجز ' + money(-c.diff));
+  /* تقفيل قديم اتحفظ قبل تفصيل طرق الدفع: بنطبع سطوره القديمة زي ما هي */
+  const bp = c.byPay || null;
+  const dSalesCash = c.salesCash != null ? c.salesCash : c.cash;
+  const dCollCash = c.collCash != null ? c.collCash : c.collections;
+  const dSupCash = c.supCash != null ? c.supCash : c.supPaid;
   return `<div class="print-sheet receipt rc rc-a rs-m" style="padding-bottom:6mm">
     <div class="r-head"><div class="r-shop">${esc(db.shop.name)}</div><div class="r-en">ELMONA</div><div class="r-foot" style="margin:2px 0 0">تقفيل يوم ${dShort(c.date)}</div></div>
     <div class="r-line"></div>
@@ -3794,8 +4118,22 @@ function closeReceiptHTML(c) {
     ${row('مرتجعات', money(c.retTotal))}
     ${row('مدفوع للموردين', money(c.supPaid))}
     ${row('عدد الفواتير', c.nInv)}
+    ${bp ? '<div class="r-line"></div><div class="r-foot" style="margin:0">التحصيل لكل طريقة</div>' +
+      PAY_METHODS.map(m => row(m.name, money((bp[m.id] || 0)))).join('') +
+      row('إجمالي التحصيل', money(c.payTotal || 0), true) +
+      '<div class="r-foot" style="margin:0">مش في الدرج (إلكتروني)</div>' +
+      PAY_METHODS.filter(m => m.id !== 'cash').map(m => row(m.name, money((bp[m.id] || 0)))).join('') +
+      (c.supElec ? row('− مدفوع للموردين إلكتروني', money(c.supElec)) : '') +
+      row('إجمالي مش في الدرج', money((c.eIn || 0) - (c.supElec || 0)), true) : ''}
     <div class="r-line"></div>
+    <div class="r-foot" style="margin:0">الدرج (كاش بس)</div>
     ${row('كاش البداية', money(c.startCash))}
+    ${row('+ مبيعات كاش', money(dSalesCash))}
+    ${row('+ تحصيلات كاش', money(dCollCash))}
+    ${row('+ إيرادات تانية', money(c.rev))}
+    ${row('− مصروفات', money(c.exp))}
+    ${row('− مرتجعات نقدية', money(c.retCash))}
+    ${row('− مدفوع للموردين كاش', money(dSupCash))}
     ${row('المتوقع', money(c.expected), true)}
     ${row('اللي عدّه', money(c.counted))}
     ${row('الفرق', diffTxt, true)}
@@ -3808,6 +4146,10 @@ function closeReceiptHTML(c) {
 function closeA4HTML(c) {
   const row = (k, v, b) => `<tr><td>${esc(k)}</td><td${b ? ' style="font-weight:800"' : ''}>${v}</td></tr>`;
   const diffTxt = c.diff === 0 ? 'مطابق' : (c.diff > 0 ? 'زيادة ' + money(c.diff) : 'عجز ' + money(-c.diff));
+  const bp = c.byPay || null;
+  const dSalesCash = c.salesCash != null ? c.salesCash : c.cash;
+  const dCollCash = c.collCash != null ? c.collCash : c.collections;
+  const dSupCash = c.supCash != null ? c.supCash : c.supPaid;
   return `<div class="print-sheet">
     <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>تقفيل يوم ${dShort(c.date)}</div></div></div>
       <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div>${c.byName ? '<div>' + esc(c.byName) + '</div>' : ''}</div></div>
@@ -3824,10 +4166,23 @@ function closeA4HTML(c) {
       ${row('مدفوع للموردين', money(c.supPaid))}
       ${row('المرتجعات (منها كاش ' + money(c.retCash) + ')', money(c.retTotal))}
     </table>
-    <h3>الدرج</h3>
+    ${bp ? '<h3>التحصيل لكل طريقة دفع</h3><table><tr><th>الطريقة</th><th>المبلغ (ج.م)</th></tr>' +
+      PAY_METHODS.map(m => row(m.name, money((bp[m.id] || 0)))).join('') +
+      row('إجمالي التحصيل', money(c.payTotal || 0), true) + '</table>' +
+      '<h3>مش في الدرج (تحصيلات إلكترونية)</h3><table><tr><th>الطريقة</th><th>المبلغ (ج.م)</th></tr>' +
+      PAY_METHODS.filter(m => m.id !== 'cash').map(m => row(m.name, money((bp[m.id] || 0)))).join('') +
+      (c.supElec ? row('مدفوع للموردين إلكتروني', money(c.supElec)) : '') +
+      row('إجمالي مش في الدرج', money((c.eIn || 0) - (c.supElec || 0)), true) + '</table>' : ''}
+    <h3>الدرج (كاش بس)</h3>
     <table>
       <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
       ${row('كاش بداية اليوم', money(c.startCash))}
+      ${row('+ مبيعات كاش', money(dSalesCash))}
+      ${row('+ تحصيلات كاش', money(dCollCash))}
+      ${row('+ إيرادات تانية', money(c.rev))}
+      ${row('− مصروفات', money(c.exp))}
+      ${row('− مرتجعات نقدية', money(c.retCash))}
+      ${row('− مدفوع للموردين كاش', money(dSupCash))}
       ${row('الكاش المتوقع', money(c.expected), true)}
       ${row('الكاش اللي اتعدّ', money(c.counted))}
       ${row('الفرق', diffTxt, true)}
@@ -4178,6 +4533,11 @@ function viewSettings() {
   const sizeKB = Math.round((JSON.stringify(db).length / 1024) * 10) / 10;
   let h = '<button class="btn sm" data-act="go" data-tab="home" style="margin-bottom:10px">‹ رجوع</button>';
 
+  const darkNow = document.documentElement.classList.contains('dark');
+  h += `<div class="card"><h3>الوضع الليلي</h3>
+    <div class="hint" style="margin-bottom:8px">بيخلي الشاشات غامقة ومريحة للعين بالليل. الطباعة (الريسيت وA4) بتفضل بيضاء على أسود زي ما هي.</div>
+    <button class="btn block ${darkNow ? 'primary' : ''}" data-act="themeToggle">${darkNow ? '☀ رجّع الوضع النهاري' : '☾ شغّل الوضع الليلي'}</button></div>`;
+
   h += `<div class="card"><h3>بيانات المحل</h3>
     <div class="field"><label>اسم المحل (بيظهر على الفاتورة)</label><input data-inp="shopName" value="${esc(s.name)}"></div>
     <div class="field"><label>نبّهني لما كمية الصنف توصل لـ</label><input data-inp="lowStock" inputmode="numeric" value="${esc(String(s.lowStock))}"></div>
@@ -4496,12 +4856,18 @@ document.addEventListener('click', function (e) {
     case 'go': { const sub = el.getAttribute('data-sub'); if (sub) state.stockTab = sub; go(tabA); break; }
     case 'backdrop': if (e.target === el) closeModal(); break;
     case 'closeModal': closeModal(); break;
+    case 'themeToggle': themeToggle(); break;
+    case 'dayStartEdit': dayStartModal(true); break;
+    case 'dayStartSave': dayStartSave(); break;
+    case 'dayStartLater': dayStartLater(); break;
     case 'cfmYes': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(true); } break;
     case 'cfmNo': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(false); } break;
     case 'newInvoice': state.inv = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
     case 'setType': { const d = draft(); d.type = typeA; if (typeA === 'cash') d.paid = ''; render(); break; }
     /* تقفيل اليوم */
     case 'closeSave': closeSave(id || state.closeDate || todayISO()); break;
+    case 'prodColorAdd': prodColorAdd(); break;
+    case 'prodColorDel': prodColorDel(el); break;
     case 'closeOpen': closeOpen(id); break;
     case 'printClose': printClose80(id); break;
     case 'printCloseA4': printCloseA4(id); break;
@@ -4684,6 +5050,7 @@ document.addEventListener('input', function (e) {
       updateSaveBtn();
     }
   }
+  else if (k === 'fSizes') { prodGridRefresh(); }
   else if (k === 'closeDate') { state.closeDate = v || todayISO(); state.closeStart = ''; state.closeCount = ''; render(); }
   else if (k === 'closeStart') { state.closeStart = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
   else if (k === 'closeCount') { state.closeCount = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
@@ -4934,11 +5301,13 @@ function seedDemo() {
     if (el.type === 'checkbox') { setDsn(k.slice(2), el.checked ? 'true' : 'false'); }
     else if (el.type === 'file') { logoPick(el.files && el.files[0]); }
   });
+  themeApply(themeGet());
   const lout = $('#btnLogout');
   if (lout) lout.addEventListener('click', function () { logout(); });
   const btn = $('#btnSettings');
   if (btn) btn.addEventListener('click', function () { state.tab = 'settings'; render(); window.scrollTo(0, 0); });
   render();
+  dayStartCheck();
 })();
 </script>
 </body>
