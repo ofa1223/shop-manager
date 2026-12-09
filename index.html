@@ -2948,11 +2948,62 @@ function stockListHTML(list) {
     </div>`;
   }).join('') + '</div>';
 }
+/* ─── قايمة التنبيه: البضاعة اللي قربت تخلص واللي خلصت ───
+   kind = 'low' يعني الكمية وصلت لحد التنبيه أو أقل (ولسه فوق الصفر)،
+   وkind = 'out' يعني الكمية صفر. بنبص على كل لون/مقاس لوحده عشان لو مقاس معين خلص يبان. */
+function stockAlertRows(kind) {
+  const th = Math.max(0, Number(db.shop.lowStock) || 0);
+  const out = [];
+  db.products.forEach(p => {
+    const vs = (p.variants || []).filter(v => kind === 'out' ? (Number(v.qty) || 0) <= 0 : ((Number(v.qty) || 0) > 0 && (Number(v.qty) || 0) <= th));
+    if (vs.length) out.push({ p: p, vs: vs });
+  });
+  return out;
+}
+function stockAlertList(kind) {
+  const rows = stockAlertRows(kind);
+  const th = Math.max(0, Number(db.shop.lowStock) || 0);
+  if (!rows.length) {
+    return emptyBox('', kind === 'out' ? 'مفيش حاجة خلصت' : 'مفيش حاجة قربت تخلص',
+      '<div class="hint">' + (kind === 'out' ? 'كل الأصناف فيها قطع متاحة.' : 'كل الكميات فوق حد التنبيه (' + th + ' قطعة).') + '</div>');
+  }
+  return '<div class="list">' + rows.map(r => {
+    const tot = prodQty(r.p);
+    return '<div class="prod-card"><div class="item"><div class="main">' +
+      '<div class="t">' + esc(r.p.name) + '</div>' +
+      '<div class="s">الإجمالي <b class="n">' + tot + '</b> قطعة • قطاعي <b class="n">' + money(pRetail(r.p)) + '</b> • جملة <b class="n">' + money(pWhole(r.p)) + '</b></div></div>' +
+      '<div class="end"><span class="pill ' + (kind === 'out' ? 'bad' : 'warn') + '">' + r.vs.length + ' ' + (kind === 'out' ? 'خلص' : 'قرب يخلص') + '</span></div></div>' +
+      r.vs.map(v => '<div class="vrow ' + ((Number(v.qty) || 0) <= 0 ? 'out' : '') + '">' +
+        '<span class="vt">' + esc([v.color, v.size].filter(Boolean).join(' • ') || 'بدون لون/مقاس') + '</span>' +
+        '<span class="vq n">' + ((Number(v.qty) || 0) <= 0 ? 'خلص' : (v.qty + ' قطعة')) + '</span>' +
+        '<button class="btn xs" data-act="varEdit" data-id="' + v.id + '">تعديل الكمية</button></div>').join('') +
+      '</div>';
+  }).join('') + '</div>';
+}
+function viewStockAlerts(kind) {
+  const th = Math.max(0, Number(db.shop.lowStock) || 0);
+  const lowN = stockAlertRows('low').length, outN = stockAlertRows('out').length;
+  let h = '<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<div style="flex:1;min-width:180px"><b>' + (kind === 'out' ? 'بضاعة خلصت' : 'بضاعة قربت تخلص') + '</b>' +
+    '<div class="mini">' + (kind === 'out' ? 'كل لون/مقاس كميته صفر' : 'الكمية وصلت لحد التنبيه أو أقل') + '</div></div>' +
+    '<div class="pill">حد التنبيه: ' + th + ' قطعة</div>' +
+    '<button class="btn sm" data-act="go" data-tab="settings">تغيير الحد</button></div></div>';
+  h += '<div class="grid" style="margin-bottom:12px">' +
+    statCard('قربت تخلص', String(lowN), 'صنف فيه لون/مقاس قليل', lowN ? 'warn' : 'ok') +
+    statCard('خلصت', String(outN), 'صنف فيه لون/مقاس صفر', outN ? 'bad' : 'ok') +
+    statCard('حد التنبيه', th + ' قطعة', 'من الإعدادات', '') + '</div>';
+  h += '<div class="card">' + stockAlertList(kind) + '</div>';
+  return h;
+}
 function viewStock() {
+  const lowN = stockAlertRows('low').length, outN = stockAlertRows('out').length;
   const seg = `<div class="seg">
-    <button class="${state.stockTab !== 'sup' ? 'on' : ''}" data-act="setStockTab" data-tab="items">الأصناف</button>
+    <button class="${state.stockTab === 'items' ? 'on' : ''}" data-act="setStockTab" data-tab="items">الأصناف</button>
+    <button class="${state.stockTab === 'low' ? 'on' : ''}" data-act="setStockTab" data-tab="low">قربت تخلص (${lowN})</button>
+    <button class="${state.stockTab === 'out' ? 'on' : ''}" data-act="setStockTab" data-tab="out">خلصت (${outN})</button>
     <button class="${state.stockTab === 'sup' ? 'on' : ''}" data-act="setStockTab" data-tab="sup">الموردين</button></div>`;
   if (state.stockTab === 'sup') return seg + viewSuppliers();
+  if (state.stockTab === 'low' || state.stockTab === 'out') return seg + viewStockAlerts(state.stockTab);
   const q = norm(state.stockQ);
   let list = db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   if (q) list = list.filter(p => norm(p.name + ' ' + (p.variants || []).map(v => (v.color || '') + ' ' + (v.size || '')).join(' ')).indexOf(q) >= 0);
@@ -4416,7 +4467,7 @@ function viewStaff() {
     '<button class="btn sm" data-act="empMonthPrev">‹ الشهر اللي فات</button>' +
     '<div style="flex:1;text-align:center;font-weight:800">' + monthLbl(m) + '</div>' +
     '<button class="btn sm" data-act="empMonthNext">الشهر اللي بعده ›</button></div></div>';
-  h += '<div class="grid3" style="margin-bottom:12px">' +
+  h += '<div class="grid" style="margin-bottom:12px">' +
     statCard('عدد الموظفين', String(list.length), '', '') +
     statCard('مرتبات الشهر', egp(totSal), monthLbl(m), '') +
     statCard('لسه مستحق', egp(totDue), 'بعد السلف والخصم', totDue ? 'warn' : 'ok') + '</div>';
