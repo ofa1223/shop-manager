@@ -153,6 +153,27 @@ input[type=date],input[type=month]{min-height:44px}
 .row{display:flex; gap:8px; align-items:center}
 .row > *{min-width:0}
 .two{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+/* زرار اختيار ملف بشكل عربي بدل زرار المتصفح الإنجليزي (Choose File) */
+.fb-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.filebtn{position:relative; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid var(--brand); background:var(--brand-soft); color:var(--brand);
+  padding:10px 16px; border-radius:11px; font-size:14px; font-weight:700; cursor:pointer; min-height:44px}
+.filebtn:hover{background:#dbe7f6}
+.filebtn:focus-within{box-shadow:0 0 0 3px rgba(27,64,121,.18)}
+.filebtn input[type=file]{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+.fb-name{font-size:13px; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fb-name.on{color:var(--ink); font-weight:600}
+/* منطقة سحب الفولدرات وشريط تقدم الاستيراد */
+.dropzone{border:2px dashed #b9c6d8; border-radius:12px; padding:16px 12px; text-align:center; color:var(--muted);
+  font-size:13.5px; font-weight:600; background:#fbfcfe; margin-top:10px; transition:background .15s,border-color .15s}
+.dropzone.over{border-color:var(--brand); background:var(--brand-soft); color:var(--brand)}
+.dropzone b{display:block; font-size:15px; color:var(--ink); margin-bottom:4px}
+.impbar{position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px}
+.impbar-in{background:#fff; border-radius:14px; padding:20px; width:min(420px,100%); box-shadow:0 10px 30px rgba(15,23,42,.25); text-align:center}
+.impbar-in .t{font-size:16px; font-weight:700; color:var(--ink); margin-bottom:10px}
+.impbar-in .s{font-size:13px; color:var(--muted); margin-top:8px}
+.impbar-in .bar{height:10px; background:#e9eef6; border-radius:99px; overflow:hidden}
+.impbar-in .bar i{display:block; height:100%; width:0; background:var(--brand); border-radius:99px; transition:width .15s}
 .hint{font-size:12.5px; color:var(--muted); margin-top:5px; line-height:1.45}
 .hint.warn{color:var(--warn)}
 
@@ -913,6 +934,8 @@ function fmt2(n) {
 }
 const money = p => fmt2((p || 0) / 100);
 const egp = p => money(p) + ' ج.م';
+/* أرقام العد بالفاصلة: 12000 → 12,000 */
+const cnt = n => String(n == null ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /* ────────────────────────────────────────────────────────────────────
    القسم: تواريخ
@@ -1154,7 +1177,7 @@ const WRITE_ACTS = ['delInv', 'closeSave', 'prodDel', 'custNew', 'custEdit', 'cu
   'restoreText', 'restoreApply', 'clearDemo', 'clearDemoGo', 'clearAll',
   'dayStartSave', 'dayStartEdit', 'dayStartLater',
   /* الجرد بيغيّر كميات المخزون — المحاسب بيشوف بس */
-  'stSave', 'stSaveOnly', 'stClear', 'empDedNew', 'empDedSave', 'empDedDel'];
+  'stSave', 'stSaveOnly', 'stClear', 'empDedNew', 'empDedSave', 'empDedDel', 'impGo'];
 function writeOK(act) {
   if (myRole() !== 'accountant') return true;
   return WRITE_ACTS.indexOf(act) < 0;
@@ -1530,7 +1553,7 @@ const TABS = [
   { id: 'staff', label: 'الموظفين', icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 11.5h4M19.5 9.5v4"/>' }
 ];
 
-const state = { viewInvId: null, closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
+const state = { viewInvId: null, closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', fb: { xml: '', imp: '' }, cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
 
 function go(tab, opts) {
   if (!canTab(tab)) { denied(); return; }
@@ -5486,6 +5509,315 @@ function retSave(invoiceId) {
    إيه اللي بيحصل هنا: الإعدادات: اسم المحل، النسخ الاحتياطي والاستعادة، ومسح البيانات.
    الدوال: viewSettings ، saveShop ، backupExport (بيتنادى من زرار الشريط العلوي كمان) ، backupTextModal ، copyText ، restoreTextModal ، applyImport ، importFile
    ────────────────────────────────────────────────────────────────── */
+/* ────────────────────────────────────────────────────────────────────
+   القسم: استيراد سندات قبض من برنامج تاني (ملف XML)
+   إيه اللي بيحصل هنا: البرنامج التاني بيطلّع ملف XML فيه سطور <tt>، كل سطر
+   سند قبض: التاريخ (pdate) والمبلغ (total) والوصف (des) والخزنة (debt_name)
+   والعميل (credit_name) والموظف (delegateSal) ورقم السند (id_constraint / idBill).
+   بنقرا الملف، بنعرض معاينة (كام عميل وكام سند وكام الإجمالي وإيه السطور اللي
+   فيها مشكلة)، وبعد ما تأكد بنعمل العملاء والسندات.
+   السندات ليها مفتاح فريد من رقم السند عشان استيراد نفس الملف تاني ميكررش حاجة.
+   الدوال: impCustMatch ، impParse ، impXmlFile ، impPreviewModal ، impCommit
+   ────────────────────────────────────────────────────────────────── */
+let IMP = null;   /* نتيجة قراءة الملفات اللي بتتعرض في المعاينة */
+let IMP_EXIST = null;   /* مفاتيح السندات المستوردة قبل كده — بتتبني مرة واحدة عشان السرعة */
+
+/* مطابقة العميل بالاسم: بنقارن الأسماء بعد التوحيد (أ/ا، ى/ي، ة/ه، المسافات) */
+function impCustMatch(name) {
+  const n = norm(name);
+  if (!n) return null;
+  for (let i = 0; i < db.customers.length; i++) {
+    if (norm(db.customers[i].name) === n) return db.customers[i];
+  }
+  return null;
+}
+
+/* قراءة الملف وتحليله — بيرجع كل حاجة محتاجة للمعاينة، ومبيكتبش في البيانات */
+function impParse(text) {
+  const out = { rows: [], bad: [], dup: 0, total: 0, newCust: [], existCust: 0, fatal: '', file: '' };
+  let doc = null;
+  try { doc = new DOMParser().parseFromString(text, 'text/xml'); } catch (e) { doc = null; }
+  if (!doc || doc.getElementsByTagName('parsererror').length) {
+    out.fatal = 'الملف مش XML سليم — ممكن يكون ناقص أو اتغيّر وهو بيتنقل.';
+    return out;
+  }
+  const items = doc.getElementsByTagName('tt');
+  if (!items.length) {
+    out.fatal = 'الملف مش بالصيغة المتوقعة: مفيش سطور <tt> جواه. اتأكد إنه الملف اللي البرنامج التاني بيطلّعه.';
+    return out;
+  }
+  const seen = {};
+  const nameCount = {};   /* نفس الاسم اتكرر في كام سند جوه الملف */
+  for (let k = 0; k < items.length; k++) {
+    const el = items[k];
+    const g = t => { const x = el.getElementsByTagName(t)[0]; return x ? String(x.textContent || '').trim() : ''; };
+    const row = {
+      n: k + 1, bill: g('idBill'), cash: g('id_cash'), date: g('pdate'), amount: g('total'),
+      des: g('des'), drawer: g('debt_name'), name: g('credit_name'), emp: g('delegateSal')
+    };
+    row.key = g('id_constraint') || row.bill;
+    const probs = [];
+    if (!row.name) probs.push('مفيش اسم عميل (credit_name)');
+    const amt = P(row.amount);
+    if (!row.amount || !(amt > 0)) probs.push('المبلغ (total) مش رقم صحيح');
+    const dm = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(row.date);
+    if (!dm) probs.push('التاريخ (pdate) مش مفهوم');
+    if (!row.key) probs.push('مفيش رقم سند (id_constraint / idBill)');
+    row.amountC = amt;
+    row.stamp = dm ? dm[1] + '-' + dm[2] + '-' + dm[3] + 'T' + dm[4] + ':' + dm[5] : '';
+    if (probs.length) { row.problems = probs; out.bad.push(row); continue; }
+    row.extKey = 'xml:' + row.key;
+    if (seen[row.extKey]) { out.dup++; row.problems = ['مكرر جوه نفس الملف']; out.bad.push(row); continue; }
+    seen[row.extKey] = 1;
+    if (IMP_EXIST ? IMP_EXIST.has(row.extKey) : (db.payments || []).some(p => p.extKey === row.extKey)) {
+      out.dup++; row.problems = ['اتستورد قبل كده']; out.bad.push(row); continue;
+    }
+    const c = impCustMatch(row.name);
+    row.custId = c ? c.id : '';
+    if (c) out.existCust++;
+    else if (!out.newCust.some(x => norm(x) === norm(row.name))) out.newCust.push(row.name);
+    out.rows.push(row);
+    out.total += amt;
+    const nk = norm(row.name);
+    nameCount[nk] = nameCount[nk] || { name: row.name, n: 0 };
+    nameCount[nk].n++;
+  }
+  out.sameName = Object.keys(nameCount).filter(k => nameCount[k].n > 1).map(k => nameCount[k]);
+  return out;
+}
+
+/* شريط التقدم: بيظهر فوق أي حاجة وبيتقفل لوحده لما يخلص */
+function impBar(show, title, done, total) {
+  let el = document.getElementById('impBar');
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'impBar'; el.className = 'impbar';
+    el.innerHTML = '<div class="impbar-in"><div class="t"></div><div class="bar"><i></i></div><div class="s"></div></div>';
+    document.body.appendChild(el);
+  }
+  const pc = total ? Math.round((done / total) * 100) : 0;
+  el.querySelector('.t').textContent = title || '';
+  el.querySelector('.s').textContent = done + ' من ' + total + ' — ' + pc + '%';
+  el.querySelector('.bar i').style.width = pc + '%';
+}
+
+/* اختيار ملفات أو فولدر — بنقرا الملفات على دفعات عشان الصفحة ما تتجمدش */
+function impXmlFiles(list) {
+  /* بناخد أي ملف نصي، وبنستثني الصور والملفات المضغوطة عشان ما نضيّعش وقت في قراءتها */
+  const SKIP = /\.(jpe?g|png|gif|webp|heic|bmp|tif?f|ico|mp4|mov|avi|mp3|wav|pdf|zip|rar|7z|docx?|xlsx?|pptx?|exe|dll|msi|db|sqlite|lnk|ini|log)$/i;
+  const files = Array.prototype.slice.call(list || []).filter(f => f && !SKIP.test(f.name || ''));
+  if (!files.length) { toast('مفيش ملفات XML في اللي اخترته', 'bad'); return; }
+  IMP_EXIST = null;
+  try { IMP_EXIST = new Set((db.payments || []).map(p => p.extKey).filter(Boolean)); } catch (e) { IMP_EXIST = null; }
+  const res = [];
+  let i = 0;
+  const CHUNK = 15;   /* عدد الملفات اللي تتقرا في المرة */
+  impBar(true, 'بنقرا الملفات', 0, files.length);
+  function nextChunk() {
+    const end = Math.min(i + CHUNK, files.length);
+    const jobs = [];
+    for (; i < end; i++) {
+      (function (f) {
+        jobs.push(new Promise(function (done) {
+          const fr = new FileReader();
+          fr.onload = function () {
+            let r;
+            try { r = impParse(String(fr.result)); }
+            catch (e) { r = { rows: [], bad: [], dup: 0, total: 0, newCust: [], existCust: 0, sameName: [], fatal: 'الملف مش مقروء' }; }
+            r.file = f.name; res.push(r); done();
+          };
+          fr.onerror = function () { res.push({ rows: [], bad: [], dup: 0, total: 0, newCust: [], existCust: 0, sameName: [], fatal: 'مش قادر أقرا الملف', file: f.name }); done(); };
+          fr.readAsText(f, 'utf-8');
+        }));
+      })(files[i]);
+    }
+    Promise.all(jobs).then(function () {
+      impBar(true, 'بنقرا الملفات', Math.min(i, files.length), files.length);
+      if (i < files.length) setTimeout(nextChunk, 0);
+      else { impBar(false); impMerge(res); }
+    });
+  }
+  nextChunk();
+}
+
+/* جمع ملفات XML من السحب والإفلات، ومعاه فولدرات جوه بعض */
+function impWalkEntry(entry, out, done) {
+  if (!entry) { done(); return; }
+  if (entry.isFile) {
+    entry.file(function (f) { if (/\.xml$/i.test(f.name || '')) out.push(f); done(); }, function () { done(); });
+    return;
+  }
+  if (entry.isDirectory) {
+    const rd = entry.createReader();
+    let all = [];
+    const readMore = function () {
+      rd.readEntries(function (ents) {
+        if (!ents.length) {
+          if (!all.length) { done(); return; }
+          let p = all.length;
+          all.forEach(function (e) { impWalkEntry(e, out, function () { if (--p === 0) done(); }); });
+          return;
+        }
+        all = all.concat(Array.prototype.slice.call(ents));
+        readMore();
+      }, function () { done(); });
+    };
+    readMore();
+    return;
+  }
+  done();
+}
+
+/* لما يرمي حاجة في مربع السحب */
+function impFromDrop(dt) {
+  const items = dt && dt.items ? Array.prototype.slice.call(dt.items) : [];
+  const entries = [];
+  items.forEach(function (it) {
+    if (it.kind !== 'file' || !it.webkitGetAsEntry) return;
+    const en = it.webkitGetAsEntry();
+    if (en) entries.push(en);
+  });
+  if (!entries.length) { impXmlFiles(dt && dt.files); return; }
+  const out = [];
+  let pending = entries.length;
+  entries.forEach(function (en) { impWalkEntry(en, out, function () { if (--pending === 0) go(); }); });
+  function go() {
+    if (!out.length) { toast('مفيش ملفات XML في اللي سحبته', 'bad'); return; }
+    fbPick('xml', 'xmlFile', out.length + ' ملفات مختارة');
+    impXmlFiles(out);
+  }
+}
+
+/* دمج نتايج الملفات: منع التكرار على مستوى المجموعة كلها، والأرقام تتحسب مرة واحدة */
+function impMerge(files) {
+  const seen = {};
+  const m = { files: [], rows: [], bad: [], dup: 0, total: 0, newCust: [], existCust: 0, sameName: [], badFiles: 0 };
+  (files || []).forEach(f => {
+    if (!f) return;
+    const fo = { file: f.file || '', fatal: f.fatal || '', rows: [], bad: (f.bad || []).slice(), dup: f.dup || 0, total: 0 };
+    fo.bad.forEach(b => { b.file = fo.file; });
+    (f.rows || []).forEach(r => {
+      if (seen[r.extKey]) { fo.dup++; fo.bad.push({ n: r.n, name: r.name, file: fo.file, problems: ['نفس السند موجود في ملف تاني في المجموعة'] }); return; }
+      seen[r.extKey] = 1; fo.rows.push(r); fo.total += r.amountC;
+    });
+    if (fo.fatal) m.badFiles++;
+    m.files.push(fo);
+    m.rows = m.rows.concat(fo.rows);
+    m.bad = m.bad.concat(fo.bad);
+    m.total += fo.total;
+    m.dup += fo.dup;
+  });
+  const mapN = {};
+  db.customers.forEach(c => { mapN[norm(c.name)] = c.id; });
+  const nameCount = {};
+  m.rows.forEach(r => {
+    const k = norm(r.name);
+    if (mapN[k]) { r.custId = mapN[k]; m.existCust++; }
+    else if (!m.newCust.some(x => norm(x) === k)) m.newCust.push(r.name);
+    nameCount[k] = nameCount[k] || { name: r.name, n: 0 };
+    nameCount[k].n++;
+  });
+  m.sameName = Object.keys(nameCount).filter(k => nameCount[k].n > 1).map(k => nameCount[k]);
+  IMP = m;
+  impPreviewModal();
+}
+
+/* شاشة المعاينة: أرقام مجمّعة لكل الملفات، وقسم لكل ملف، وبعدها يقرر يستورد أو يلغي */
+function impPreviewModal() {
+  const m = IMP;
+  if (!m) return;
+  const nf = (m.files || []).length;
+  let h = '';
+  if (nf === 1) h += '<div class="hint" style="margin-bottom:8px">الملف: ' + esc(m.files[0].file || 'بدون اسم') + '</div>';
+  else h += '<div class="hint" style="margin-bottom:8px">' + nf + ' ملف — الأرقام تحت مجمّعة لكل الملفات مع بعض.</div>';
+  h += '<div class="grid" style="grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px">' +
+    statCard('سندات هتتستورد', cnt(m.rows.length), 'الإجمالي ' + egp(m.total), 'ok') +
+    statCard('عملاء جدد', cnt(m.newCust.length), m.existCust ? 'وسندات لعملاء موجودين ' + cnt(m.existCust) : 'كلهم جدد', '') +
+    statCard('مكررة', cnt(m.dup), 'اتستوردت قبل كده أو في ملف تاني', m.dup ? 'warn' : '') +
+    statCard('سطور فيها مشكلة', cnt(m.bad.length), m.bad.length ? 'مش هتتستورد' : 'مفيش', m.bad.length ? 'bad' : '') +
+    '</div>';
+  if (nf > 1 || m.badFiles > 0) {
+    h += '<div class="card" style="box-shadow:none;background:#f8fafc;margin:0 0 10px"><h3>الملفات <span class="sub">' + nf + ' ملف</span></h3><div class="list">' +
+      m.files.slice(0, 12).map(f => '<div class="item"><div class="main"><div class="t">' + esc(f.file || 'بدون اسم') + '</div>' +
+        '<div class="s">' + (f.fatal ? esc(f.fatal) : cnt(f.rows.length) + ' سند • ' + egp(f.total) +
+          (f.bad.length ? ' • ' + cnt(f.bad.length) + ' سطر مش هيتستورد' : ' • مفيش مشاكل')) + '</div></div>' +
+        '<div class="end"><b class="n">' + (f.fatal ? '—' : cnt(f.rows.length)) + '</b></div></div>').join('') +
+      (m.files.length > 12 ? '<div class="hint" style="padding:6px 2px">و' + cnt(m.files.length - 12) + ' ملف كمان</div>' : '') +
+      '</div></div>';
+  }
+  if (m.sameName && m.sameName.length) {
+    h += '<div class="card" style="box-shadow:none;background:#fdf6e3;color:#8a5a00;margin:0 0 10px"><h3>أسماء متكررة</h3><div class="list">' +
+      m.sameName.slice(0, 5).map(x => '<div class="item"><div class="main"><div class="t">' + esc(x.name) + '</div>' +
+        '<div class="s">' + x.n + ' سند — هيتحسبوا على نفس حساب العميل</div></div></div>').join('') +
+      '</div><div class="hint" style="padding:6px 2px;color:#8a5a00">لو دول عميلين مختلفين فعلاً، افصلهم في البرنامج التاني باسم أو رقم مميز قبل الاستيراد.</div></div>';
+  }
+  if (m.rows.length) {
+    h += '<div class="card" style="box-shadow:none;background:#f8fafc;margin:0 0 10px"><h3>أول السندات <span class="sub">' + m.rows.length + ' سند</span></h3><div class="list">' +
+      m.rows.slice(0, 5).map(r => '<div class="item"><div class="main"><div class="t">' + esc(r.name) + '</div>' +
+        '<div class="s">' + dShort(r.stamp) + ' • ' + esc(r.des || '') + (r.emp ? ' • ' + esc(r.emp) : '') + (r.drawer ? ' • ' + esc(r.drawer) : '') + '</div></div>' +
+        '<div class="end"><b class="n">' + egp(r.amountC) + '</b></div></div>').join('') +
+      (m.rows.length > 5 ? '<div class="hint" style="padding:6px 2px">و' + (m.rows.length - 5) + ' سند كمان</div>' : '') + '</div></div>';
+  }
+  if (m.bad.length) {
+    h += '<div class="card" style="box-shadow:none;background:#fdf6e3;color:#8a5a00;margin:0 0 10px"><h3>سطور مش هتتستورد</h3><div class="list">' +
+      m.bad.slice(0, 8).map(r => '<div class="item"><div class="main"><div class="t">' + (nf > 1 ? esc(r.file || '') + ' — ' : '') + 'سطر ' + r.n + (r.name ? ' — ' + esc(r.name) : '') + '</div>' +
+        '<div class="s">' + esc((r.problems || []).join(' • ')) + '</div></div></div>').join('') +
+      (m.bad.length > 8 ? '<div class="hint" style="padding:6px 2px">و' + (m.bad.length - 8) + ' سطر كمان</div>' : '') + '</div></div>';
+  }
+  if (m.newCust.length) {
+    h += '<div class="hint" style="margin-bottom:8px">العملاء الجدد: ' + m.newCust.slice(0, 6).map(esc).join(' • ') + (m.newCust.length > 6 ? ' و' + (m.newCust.length - 6) + ' كمان' : '') + '</div>';
+  }
+  h += m.rows.length
+    ? '<button class="btn primary block lg" data-act="impGo">استورد ' + cnt(m.rows.length) + ' سند' + (nf > 1 ? ' من ' + cnt(nf) + ' ملف' : '') + '</button><button class="btn block mt8" data-act="impCancel">إلغاء</button>'
+    : '<div class="banner" style="background:#fdecea;color:#8c2b22"><div>مفيش سطور سليمة تتستورد في الملفات دي.</div></div><button class="btn block mt8" data-act="impCancel">قفل</button>';
+  openModal('معاينة الاستيراد', h);
+}
+
+/* الحفظ الفعلي: عملاء جدد + سندات قبض على دفعات عشان ٣٠٠ ملف ما يعلقوش المتصفح */
+function impCommit() {
+  const m = IMP;
+  if (!m || !m.rows.length) return;
+  const map = {};   /* اسم العميل (موحّد) → معرّف العميل */
+  db.customers.forEach(c => { map[norm(c.name)] = c.id; });
+  const rows = m.rows.slice();
+  const BATCH = 200;   /* عدد السندات في الدفعة */
+  let idx = 0, addedCust = 0, addedPay = 0;
+  let num = db.shop.nextPayNum || ((db.payments || []).length + 1);
+  impBar(true, 'بنحفظ السندات', 0, rows.length);
+  function step() {
+    const end = Math.min(idx + BATCH, rows.length);
+    for (; idx < end; idx++) {
+      const r = rows[idx];
+      const key = norm(r.name);
+      let cid = map[key];
+      if (!cid) {
+        const c = { id: uid(), name: r.name, phone: '', note: 'مستورد من برنامج تاني', created: nowLocal() };
+        db.customers.push(c);
+        cid = c.id; map[key] = cid; addedCust++;
+      }
+      const p = { id: uid(), num: num, customerId: cid, amount: r.amountC, pay: 'cash', date: r.stamp,
+        note: r.des || '', emp: r.emp || '', drawer: r.drawer || '', extKey: r.extKey, src: 'xml' };
+      Object.assign(p, actorStamp());
+      db.payments.push(p);
+      num++; addedPay++;
+    }
+    impBar(true, 'بنحفظ السندات', idx, rows.length);
+    if (idx < rows.length) setTimeout(step, 0);
+    else finish();
+  }
+  function finish() {
+    db.shop.nextPayNum = num;
+    if (!save()) { impBar(false); return failSave(); }
+    impBar(false);
+    closeModal();
+    IMP = null;
+    render();
+    toast('اتستورد ' + cnt(addedPay) + ' سند و' + cnt(addedCust) + ' عميل جديد' + (m.files && m.files.length > 1 ? ' من ' + cnt(m.files.length) + ' ملف' : ''), 'ok');
+  }
+  step();
+}
+
 function viewSettings() {
   const s = db.shop;
   const sizeKB = Math.round((JSON.stringify(db).length / 1024) * 10) / 10;
@@ -5520,12 +5852,25 @@ function viewSettings() {
       </div>`;
   }
 
+  h += `<div class="card"><h3>استيراد من برنامج تاني <span class="sub">سندات قبض XML</span></h3>
+    <div class="hint" style="margin-bottom:10px">لو معاك ملفات XML طالعة من برنامج حسابات تاني فيها سندات قبض، اختارها كلها مرة واحدة (تقدر تختار أكتر من ملف). البرنامج هيوريك معاينة واحدة مجمّعة (كام سند وكام عميل وكام الإجمالي وإيه السطور اللي فيها مشكلة) وبعدها تقرر تستورد ولا لأ. نفس السند لو جه تاني في ملف تاني أو استوردته قبل كده مش هيتكرر.</div>
+    <div class="fb-row">
+      <label class="filebtn"><input type="file" multiple accept=".xml,text/xml,application/xml" data-inp="xmlFile"><span>اختار ملفات XML</span></label>
+      <label class="filebtn"><input type="file" webkitdirectory directory multiple accept=".xml,text/xml,application/xml" data-inp="xmlFolder"><span>اختار فولدر كامل</span></label>
+      <span class="fb-name${state.fb && state.fb.xml ? ' on' : ''}" data-fbname="xmlFile">${state.fb && state.fb.xml ? esc(state.fb.xml) : 'مفيش ملف مختار'}</span>
+    </div>
+    <div class="dropzone" id="impDrop"><b>أو اسحب الفولدر هنا</b>اسحب فولدر السندات أو الملفات نفسها وارميها في المربع ده</div>
+  </div>`;
+
   h += `<div class="card"><h3>النسخة الاحتياطية <span class="sub">${s.lastBackup ? 'آخر نسخة: ' + dShort(s.lastBackup) : 'مفيش نسخة لسه'}</span></h3>
     <div class="hint" style="margin-bottom:10px">البيانات محفوظة على الجهاز ده بس (في المتصفح). نزّل نسخة كل فترة، أو قبل أي تحديث، عشان تقدر ترجعها في أي وقت.</div>
     <button class="btn primary block" data-act="backupExport">تنزيل نسخة احتياطية</button>
     <div class="divider"></div>
     <label class="fs13 muted" style="font-weight:600">استعادة من ملف نسخة احتياطية</label>
-    <input type="file" accept=".json,application/json" data-inp="importFile" style="margin-top:6px">
+    <div class="fb-row" style="margin-top:6px">
+      <label class="filebtn"><input type="file" accept=".json,application/json" data-inp="importFile"><span>اختار ملف النسخة</span></label>
+      <span class="fb-name${state.fb && state.fb.imp ? ' on' : ''}" data-fbname="importFile">${state.fb && state.fb.imp ? esc(state.fb.imp) : 'مفيش ملف مختار'}</span>
+    </div>
     <div class="divider"></div>
     <button class="btn block" data-act="backupText">نسخ البيانات كنص</button>
     <button class="btn block mt8" data-act="restoreText">استعادة من نص</button>
@@ -5861,6 +6206,8 @@ document.addEventListener('click', function (e) {
     case 'recvNew': recvNew(); break;
     case 'recvPick': recvPick(); break;
     case 'vouNew': vouNew(); break;
+    case 'impGo': impCommit(); break;
+    case 'impCancel': IMP = null; closeModal(); break;
     case 'vouPick': vouPick(); break;
     case 'soon': toast('الشاشة دي جاية في التحديث اللي بعده', 'warn'); break;
     case 'delInv': delInv(id); break;
@@ -6098,6 +6445,14 @@ document.addEventListener('input', function (e) {
   }
 });
 
+/* بعد ما يختار ملف: بنكتب اسم الملف جنب الزرار العربي */
+function fbPick(key, inp, name) {
+  state.fb = state.fb || {};
+  state.fb[key] = name || '';
+  const n = document.querySelector('[data-fbname="' + inp + '"]');
+  if (n) { n.textContent = name || 'مفيش ملف مختار'; if (name) n.classList.add('on'); else n.classList.remove('on'); }
+}
+
 document.addEventListener('change', function (e) {
   const el = e.target.closest ? e.target.closest('[data-inp]') : null;
   if (!el) return;
@@ -6110,7 +6465,43 @@ document.addEventListener('change', function (e) {
   else if (k === 'expMonth') { state.expMonth = el.value || todayISO().slice(0, 7); render(); }
   else if (k === 'repFrom') { state.repFrom = el.value || state.repFrom; render(); }
   else if (k === 'repTo') { state.repTo = el.value || state.repTo; render(); }
-  else if (k === 'importFile') { if (el.files && el.files[0]) importFile(el.files[0]); el.value = ''; }
+  else if (k === 'importFile') { if (el.files && el.files[0]) { fbPick('imp', 'importFile', el.files[0].name); importFile(el.files[0]); } el.value = ''; }
+  else if (k === 'xmlFolder') {
+    const fl2 = el.files ? Array.prototype.slice.call(el.files) : [];
+    if (fl2.length) { fbPick('xml', 'xmlFile', fl2.length + ' ملفات مختارة'); impXmlFiles(fl2); }
+    el.value = '';
+  }
+  else if (k === 'xmlFile') {
+    const fl = el.files ? Array.prototype.slice.call(el.files) : [];
+    if (fl.length) { fbPick('xml', 'xmlFile', fl.length === 1 ? fl[0].name : fl.length + ' ملفات مختارة'); impXmlFiles(fl); }
+    el.value = '';
+  }
+});
+
+/* السحب والإفلات على مربع الاستيراد: ملفات أو فولدر كامل */
+document.addEventListener('dragover', function (e) {
+  const z = e.target && e.target.closest ? e.target.closest('#impDrop') : null;
+  if (!z) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  z.classList.add('over');
+});
+document.addEventListener('dragleave', function (e) {
+  const z = e.target && e.target.closest ? e.target.closest('#impDrop') : null;
+  if (z) z.classList.remove('over');
+});
+document.addEventListener('drop', function (e) {
+  const z = e.target && e.target.closest ? e.target.closest('#impDrop') : null;
+  if (!z) return;
+  e.preventDefault(); z.classList.remove('over');
+  impFromDrop(e.dataTransfer);
+});
+/* عشان لو الملف اتحط بره المربع المتصفح ما يفتحوش بدل البرنامج */
+window.addEventListener('dragover', function (e) {
+  if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) e.preventDefault();
+});
+window.addEventListener('drop', function (e) {
+  if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) e.preventDefault();
 });
 
 /* سحب عناصر التصميم الحر: بنحرك العنصر على طول ونسجل مكانه بالمليمتر */
