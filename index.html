@@ -109,6 +109,9 @@ button{font-family:inherit}
 .stat .v{font-size:20px; font-weight:700; line-height:1.25; text-align:right}
 .stat .v small{font-size:12px; font-weight:400; color:var(--muted)}
 .stat.ok .v{color:var(--ok)} .stat.bad .v{color:var(--bad)} .stat.warn .v{color:var(--warn)} .stat.brand .v{color:var(--brand)}
+/* كارت فيه تفاصيل: بيتغير شكل الماوس عشان يبان إنه بيتداس عليه */
+.stat.tap{cursor:pointer}
+.stat.tap:hover{box-shadow:0 6px 18px rgba(20,40,80,.14)}
 
 /* ────────────────────────────────────────────────────────────────────
    القسم: الأزرار (CSS)
@@ -1479,9 +1482,12 @@ function arCount(n, one, two, few, many) {
   if (n >= 3 && n <= 10) return n + ' ' + few;
   return n + ' ' + many;
 }
-function statCard(k, v, sub, cls) {
-  return '<div class="stat ' + (cls || '') + '"><div class="k">' + esc(k) + '</div><div class="v n">' + v + '</div>' +
-    (sub ? '<div class="mini" style="margin-top:3px">' + esc(sub) + '</div>' : '') + '</div>';
+/* كارت رقم في التقارير — لو اتبعتله drill بيفتح تفاصيل الرقم لما تدوس عليه */
+function statCard(k, v, sub, cls, drill) {
+  /* الكارت اللي فيه تفاصيل بياخد سطر صغير تحت بيقول اضغط للتفاصيل */
+  const subTxt = drill ? (sub ? sub + ' • اضغط للتفاصيل' : 'اضغط للتفاصيل') : sub;
+  return '<div class="stat ' + (cls || '') + (drill ? ' tap' : '') + '"' + (drill ? ' data-act="drill" data-kind="' + drill + '"' : '') + '><div class="k">' + esc(k) + '</div><div class="v n">' + v + '</div>' +
+    (subTxt ? '<div class="mini" style="margin-top:3px">' + esc(subTxt) + '</div>' : '') + '</div>';
 }
 function emptyBox(big, text, btn) {
   return '<div class="empty">' + (big ? '<div class="big">' + big + '</div>' : '') + '<div>' + text + '</div>' + (btn || '') + '</div>';
@@ -3555,6 +3561,14 @@ function viewExpenses() {
   }
   h += '</div>';
   if (isExp) h += '<div class="banner info"><div>تكلفة البضاعة بتتحسب لوحدها من المخزون، فمتسجلش شراء البضاعة هنا عشان الأرباح متتكررش.</div></div>';
+  /* المرتبات: بند لوحده في الحسابات — بيظهر لمدير النظام بس (بيانات الموظفين) */
+  if (isExp) {
+    const salM = (db.empPay || []).filter(x => String(x.date).slice(0, 7) === m).reduce((t, x) => t + (x.amount || 0), 0);
+    h += '<div class="card"><h3>مرتبات ' + monthName(m) + ' <span class="sub">من تاب الموظفين</span></h3>' +
+      '<div class="kv"><span>إجمالي المرتبات المدفوعة</span><span class="n">' + egp(salM) + '</span></div>' +
+      '<div class="hint" style="margin-top:6px">المرتبات مش بتتسجل هنا كمصروف — بتتسجل من تاب «الموظفين» وبتنزل في الأرباح والتقارير لوحدها.</div>' +
+      (isAdmin() ? '<button class="btn sm mt8" data-act="go" data-tab="staff">افتح الموظفين</button>' : '') + '</div>';
+  }
   /* تنبيه لو عنده مصروفات قديمة نوعها «مرتبات» — بقت بتتحسب من تاب الموظفين */
   if (isExp) {
     const oldSal = db.expenses.filter(e => e.cat === 'مرتبات').length;
@@ -4012,6 +4026,50 @@ function todayCards() {
     '</div>';
 }
 
+/* ────────────────────────────────────────────────────────────────────
+   القسم: تفاصيل أرقام التقارير (Drill-down)
+   إيه اللي بيحصل هنا: أي رقم في التقارير أو الأرباح تقدر تدوس عليه،
+   فيفتحلك السجلات اللي اتحسب منها الرقم ده في نفس الفترة (فواتير، مصروفات،
+   مرتبات، مرتجعات، دفعات، مشتريات) — عشان تتأكد بنفسك من الأرقام.
+   الدوال: drillData ، drillModal ، dRangeTxt
+   ────────────────────────────────────────────────────────────────── */
+function dRangeTxt(from, to) {
+  return from === to ? 'يوم ' + dShort(from) : 'من ' + dShort(from) + ' إلى ' + dShort(to);
+}
+function drillData(kind, from, to) {
+  const inR = x => inRange(x.date, from, to);
+  const inv = db.invoices.filter(inR);
+  const custName = id => (id && findCust(id) ? findCust(id).name : 'عميل نقدي');
+  if (kind === 'sales') return { title: 'الفواتير اللي عملت المبيعات', rows: inv.map(i => ({ t: 'فاتورة ' + i.num + ' — ' + custName(i.customerId), s: dShort(i.date) + ' ' + dTime(i.date) + ' • ' + (i.type === 'cash' ? 'نقدي' : 'آجل') + ' • ' + payName(i.pay), amt: i.total, act: 'openInv', id: i.id })) };
+  if (kind === 'cash') return { title: 'الفواتير النقدية', rows: inv.filter(i => i.type === 'cash').map(i => ({ t: 'فاتورة ' + i.num + ' — ' + custName(i.customerId), s: dShort(i.date) + ' ' + dTime(i.date), amt: i.total, act: 'openInv', id: i.id })) };
+  if (kind === 'credit') return { title: 'الفواتير الآجلة', rows: inv.filter(i => i.type === 'credit').map(i => ({ t: 'فاتورة ' + i.num + ' — ' + custName(i.customerId), s: dShort(i.date) + ' • دفع ' + money(i.paid || 0), amt: i.total, act: 'openInv', id: i.id })) };
+  if (kind === 'expenses') return { title: 'المصروفات', rows: db.expenses.filter(inR).map(e => ({ t: e.cat || 'مصروف', s: dShort(e.date) + (e.note ? ' • ' + e.note : ''), amt: e.amount })) };
+  if (kind === 'salaries') return { title: 'المرتبات المدفوعة', rows: (db.empPay || []).filter(inR).map(x => { const e = empById(x.empId); return { t: (e ? e.name : 'موظف') + ' — مرتب ' + monthLbl(x.month), s: 'اتقبض ' + dShort(x.date) + (x.note ? ' • ' + x.note : ''), amt: x.amount }; }) };
+  if (kind === 'returns') return { title: 'المرتجعات', rows: (db.returns || []).filter(inR).map(r => ({ t: 'فاتورة ' + r.num + ' — ' + custName(r.customerId), s: dShort(r.date) + ' • ' + r.items.length + ' صنف' + (r.note ? ' • ' + r.note : ''), amt: r.total })) };
+  if (kind === 'payments') return { title: 'دفعات العملاء', rows: db.payments.filter(inR).map(p => ({ t: 'إيصال ' + (p.num || '—') + ' — ' + custName(p.customerId), s: dShort(p.date) + ' • ' + payName(p.pay), amt: p.amount })) };
+  if (kind === 'purchases') return { title: 'المشتريات من الموردين', rows: db.purchases.filter(inR).map(p => { const sp = db.suppliers.filter(x => x.id === p.supplierId)[0]; return { t: 'شراء — ' + (sp ? sp.name : 'مورد'), s: dShort(p.date) + ' • دفع ' + money(p.paid || 0), amt: p.total }; }) };
+  if (kind === 'supPaid') {
+    const rows = [];
+    db.purchases.filter(inR).forEach(p => { const sp = db.suppliers.filter(x => x.id === p.supplierId)[0]; if (p.paid) rows.push({ t: 'دفعة مع شراء — ' + (sp ? sp.name : 'مورد'), s: dShort(p.date), amt: p.paid }); });
+    db.supPays.filter(inR).forEach(p => { const sp = db.suppliers.filter(x => x.id === p.supplierId)[0]; rows.push({ t: 'دفعة لمورد — ' + (sp ? sp.name : 'مورد'), s: dShort(p.date) + ' • ' + payName(p.pay), amt: p.amount }); });
+    return { title: 'مدفوع للموردين', rows: rows };
+  }
+  return { title: 'تفاصيل', rows: [] };
+}
+/* نافذة التفاصيل: قايمة السجلات + الإجمالي، والفواتير نفسها بتتفتح بالضغط عليها */
+function drillModal(kind) {
+  const from = state.repFrom, to = state.repTo;
+  const d = drillData(kind, from, to);
+  const total = d.rows.reduce((s, r) => s + (r.amt || 0), 0);
+  const head = '<div class="hint" style="margin-bottom:8px">' + esc(dRangeTxt(from, to)) + ' • ' + arCount(d.rows.length, 'سجل واحد', 'سجلين', 'سجل', 'سجل') + ' • الإجمالي <b>' + egp(total) + '</b></div>';
+  const body = d.rows.length
+    ? '<div class="list">' + d.rows.map(r => '<div class="item' + (r.act ? ' tap' : '') + '"' + (r.act ? ' data-act="' + r.act + '" data-id="' + r.id + '"' : '') + '>' +
+      '<div class="main"><div class="t">' + esc(r.t) + '</div><div class="s">' + esc(r.s || '') + '</div></div>' +
+      '<div class="end"><div class="amt n">' + money(r.amt || 0) + '</div></div></div>').join('') + '</div>'
+    : '<div class="empty">مفيش سجلات في الفترة دي</div>';
+  openModal(d.title, head + body + '<button class="btn block mt8" data-act="closeModal">قفل</button>');
+}
+
 function viewReports() {
   const from = state.repFrom, to = state.repTo;
   const s = stats(from, to);
@@ -4044,20 +4102,22 @@ function viewReports() {
     </div></div>`;
 
   h += '<div class="grid">' +
-    statCard('إجمالي المبيعات', egp(s.sales), s.nInv + ' فاتورة', 'brand') +
+    statCard('إجمالي المبيعات', egp(s.sales), s.nInv + ' فاتورة', 'brand', 'sales') +
     statCard('قطاعي', egp(s.salesRetail), 'البيع بالمقاس', '') +
     statCard('جملة', egp(s.salesWhole), 'البيع بالكمية', '') +
-    statCard('نقدي', egp(s.cash), '', 'ok') +
-    statCard('آجل', egp(s.credit), '', 'warn') +
+    statCard('نقدي', egp(s.cash), '', 'ok', 'cash') +
+    statCard('آجل', egp(s.credit), '', 'warn', 'credit') +
     statCard('تكلفة البضاعة', egp(s.cost), 'اللي اتباع', '') +
     statCard('الربح', egp(s.gross), 'قبل المصروفات', s.gross >= 0 ? 'ok' : 'bad') +
-    statCard('المصروفات', egp(s.exp), '', 'bad') +
+    statCard('المصروفات', egp(s.exp), '', 'bad', 'expenses') +
+    /* المرتبات بند لوحده في التقرير عشان صافي الربح يبان من إيه */
+    statCard('المرتبات', egp(s.sal), 'من تاب الموظفين', 'bad', 'salaries') +
     statCard('إيرادات تانية', egp(s.rev), '', '') +
-    statCard('صافي الربح', egp(s.net), 'بعد كل حاجة', s.net >= 0 ? 'ok' : 'bad') +
-    statCard('كاش محصل', egp(s.collected), s.pays ? 'منها ' + egp(s.pays) + ' دفعات عملاء' : '', '') +
+    statCard('صافي الربح', egp(s.net), 'بعد المصروفات والمرتبات', s.net >= 0 ? 'ok' : 'bad') +
+    statCard('كاش محصل', egp(s.collected), s.pays ? 'منها ' + egp(s.pays) + ' دفعات عملاء' : '', '', 'payments') +
     statCard('مستحقات جديدة', egp(s.creditRemaining), 'آجل لسه متحصلش', s.creditRemaining ? 'warn' : '') +
-    statCard('مشتريات الفترة', egp(s.pur), 'بضاعة جبتها', '') +
-    statCard('مدفوع للموردين', egp(s.purPaid), 'خارج من الدرج', '') +
+    statCard('مشتريات الفترة', egp(s.pur), 'بضاعة جبتها', '', 'purchases') +
+    statCard('مدفوع للموردين', egp(s.purPaid), 'خارج من الدرج', '', 'supPaid') +
     statCard('مستحق للموردين', egp(totalPayables()), 'اللي عليك دلوقتي', totalPayables() ? 'warn' : 'ok') +
     '</div>';
 
@@ -4076,6 +4136,17 @@ function viewReports() {
       <div class="main"><div class="t">${esc(t.name)}</div><div class="s">${t.qty} قطعة • ربح ${money(t.profit)}</div></div>
       <div class="end"><div class="amt n">${money(t.amount)}</div></div></div>`).join('') + '</div>';
   h += '</div>';
+
+  /* معادلة صافي الربح بالسطور — عشان المرتبات تبان كخصم في التقرير نفسه */
+  h += '<div class="card"><h3>إزاي طلع صافي الربح</h3>' +
+    '<div class="kv"><span>إجمالي المبيعات</span><span class="n">' + egp(s.sales) + '</span></div>' +
+    '<div class="kv"><span>− تكلفة البضاعة المباعة</span><span class="n">- ' + egp(s.cost) + '</span></div>' +
+    '<div class="kv"><span>= الربح الإجمالي</span><span class="n">' + egp(s.gross) + '</span></div>' +
+    '<div class="kv"><span>− المصروفات</span><span class="n bad-text">- ' + egp(s.exp) + '</span></div>' +
+    '<div class="kv"><span>− المرتبات المدفوعة</span><span class="n bad-text">- ' + egp(s.sal) + '</span></div>' +
+    '<div class="kv"><span>+ إيرادات تانية</span><span class="n ok-text">+ ' + egp(s.rev) + '</span></div>' +
+    '<div class="kv"><b>= صافي الربح</b><b class="n ' + (s.net >= 0 ? 'ok-text' : 'bad-text') + '">' + egp(s.net) + '</b></div>' +
+    '<div class="hint" style="margin-top:6px">المرتبات بتتسجل من تاب «الموظفين» (قبض المرتب) وبتتحسب على تاريخ القبض.</div></div>';
 
   h += `<div class="card"><h3>مستحقات العملاء <span class="sub">${egp(totalReceivables())}</span></h3>`;
   if (!debt.length) h += '<div class="empty">مفيش حد عليه فلوس</div>';
@@ -4259,7 +4330,7 @@ function closeSumHTML(date) {
     closeKV('− مصروفات', money(c.exp)) +
     closeKV('− مرتجعات نقدية', money(c.retCash)) +
     closeKV('− مدفوع للموردين كاش', money(c.supCash)) +
-    ((c.salCash || 0) ? closeKV('− مرتبات مدفوعة كاش', money(c.salCash)) : '') +
+    closeKV('− مرتبات مدفوعة كاش', money(c.salCash || 0)) +
     '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>الكاش المتوقع في الدرج</b></span><span class="n" style="font-weight:800;font-size:16px">' + egp(expected) + '</span></div>' +
     '</div>';
   /* اللي بره الدرج */
@@ -4751,6 +4822,7 @@ function closeReceiptHTML(c) {
     ${row('مصروفات', money(c.exp))}
     ${row('مرتجعات', money(c.retTotal))}
     ${row('مدفوع للموردين', money(c.supPaid))}
+    ${row('مرتبات مدفوعة', money(c.salCash || 0))}
     ${row('عدد الفواتير', c.nInv)}
     ${bp ? '<div class="r-line"></div><div class="r-foot" style="margin:0">التحصيل لكل طريقة</div>' +
       PAY_METHODS.map(m => row(m.name, money((bp[m.id] || 0)))).join('') +
@@ -4800,7 +4872,7 @@ function closeA4HTML(c) {
       ${row('إيرادات تانية', money(c.rev))}
       ${row('المصروفات', money(c.exp))}
       ${row('مدفوع للموردين', money(c.supPaid))}
-      ${(c.salCash || 0) ? row('مرتبات مدفوعة', money(c.salCash)) : ''}
+      ${row('مرتبات مدفوعة', money(c.salCash || 0))}
       ${row('المرتجعات (منها كاش ' + money(c.retCash) + ')', money(c.retTotal))}
     </table>
     ${bp ? '<h3>التحصيل لكل طريقة دفع</h3><table><tr><th>الطريقة</th><th>المبلغ (ج.م)</th></tr>' +
@@ -5008,11 +5080,11 @@ function viewProfit() {
     </div></div>`;
 
   h += '<div class="grid">' +
-    statCard('المبيعات', egp(s.sales), arCount(s.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'), 'brand') +
+    statCard('المبيعات', egp(s.sales), arCount(s.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'), 'brand', 'sales') +
     statCard('تكلفة البضاعة', egp(s.cost), 'سعر الشراء × الكمية', '') +
     statCard('الربح الإجمالي', egp(s.gross), 'المبيعات ناقص التكلفة', 'ok') +
-    statCard('المصروفات', egp(s.exp), 'مصروفات المحل', 'bad') +
-    statCard('المرتبات', egp(s.sal), 'من تاب الموظفين', 'bad') +
+    statCard('المصروفات', egp(s.exp), 'مصروفات المحل', 'bad', 'expenses') +
+    statCard('المرتبات', egp(s.sal), 'من تاب الموظفين', 'bad', 'salaries') +
     statCard('إيرادات تانية', egp(s.rev), 'غير الفواتير', 'ok') +
     statCard('صافي الربح', egp(s.net), s.net >= 0 ? 'مكسب' : 'خسارة', s.net >= 0 ? 'ok' : 'bad') +
     '</div>';
@@ -5024,7 +5096,7 @@ function viewProfit() {
     '<div class="kv"><span>تكلفة البضاعة المباعة</span><span class="n">- ' + egp(s.cost) + '</span></div>' +
     '<div class="kv"><span>الربح الإجمالي</span><span class="n">' + egp(s.gross) + '</span></div>' +
     '<div class="kv"><span>المصروفات</span><span class="n">- ' + egp(s.exp) + '</span></div>' +
-    '<div class="kv"><span>المرتبات المدفوعة</span><span class="n">- ' + egp(s.sal) + '</span></div>' +
+    '<div class="kv"><span>− المرتبات المدفوعة</span><span class="n bad-text">- ' + egp(s.sal) + '</span></div>' +
     (s.retTotal ? '<div class="kv"><span>مرتجعات</span><span class="n">- ' + egp(s.retTotal) + '</span></div>' : '') +
     '<div class="kv"><span>إيرادات تانية</span><span class="n">+ ' + egp(s.rev) + '</span></div>' +
     '<div class="kv"><b>صافي الربح</b><b class="n ' + (s.net >= 0 ? 'ok-text' : 'bad-text') + '">' + egp(s.net) + '</b></div>' +
@@ -5588,6 +5660,7 @@ document.addEventListener('click', function (e) {
     case 'empMonthNext': empMonthShift(1); break;
     case 'setExpTab': state.expTab = tabA; render(); break;
     case 'preset': presetRange(el.getAttribute('data-p')); render(); break;
+    case 'drill': drillModal(el.getAttribute('data-kind')); break;
     case 'setStockTab': state.stockTab = tabA; render(); break;
     case 'supNew': supModal(''); break;
     case 'supEdit': supModal(id); break;
