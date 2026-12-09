@@ -802,7 +802,7 @@ function monthName(ym) {
      id, num رقم الفاتورة, type cash نقدي / credit آجل,
      customerId (فاضي = عميل نقدي), date, note,
      items[]: pid, name, size, color, qty, price سعر البيع وقت الفاتورة, cost سعر الشراء وقتها,
-     discount الخصم, tax الضريبة (متسجلة بس مش معروضة لسه),
+     tax الضريبة (متسجلة بس مش معروضة لسه),
      total الإجمالي النهائي, paid المدفوع منه
    payments   دفعات العملاء (بتقلل اللي على العميل)
      id, customerId, amount, date, note
@@ -880,7 +880,7 @@ const HOME_TILES = [
   { id: 'sup', ic: I.truck, name: 'الموردين', act: 'go', tab: 'stock', sub: 'sup', roles: ['admin', 'accountant'] },
   { id: 'pay', ic: I.out, name: 'سندات الصرف', act: 'go', tab: 'vouchers', roles: ['admin', 'accountant'] },
   { id: 'recv', ic: I.inn, name: 'سندات القبض', act: 'go', tab: 'receipts', roles: ['admin', 'accountant'] },
-  { id: 'exp', ic: I.receipt, name: 'المصروفات', act: 'go', tab: 'accounts', roles: ['admin', 'accountant'] },
+  { id: 'exp', ic: I.receipt, name: 'المصروفات', act: 'go', tab: 'expenses', roles: ['admin', 'accountant'] },
   { id: 'profit', ic: I.chart, name: 'حساب الأرباح', act: 'go', tab: 'profit', roles: ['admin', 'accountant'] },
   { id: 'reports', ic: I.bars, name: 'تقارير المبيعات', act: 'go', tab: 'reports', roles: ['admin', 'accountant'] },
   { id: 'inv', ic: I.doc, name: 'عمل فاتورة', act: 'newInvoice', type: 'cash', roles: ['admin', 'accountant', 'seller'] },
@@ -1098,12 +1098,11 @@ function inRange(d, from, to) {
    gross الربح قبل المصروفات، exp المصروفات، rev إيرادات أخرى،
    net صافي الربح. المشتريات مش مصروف ومش بتتحسب في الربح مرتين. */
 function stats(from, to) {
-  let sales = 0, cash = 0, credit = 0, cost = 0, nInv = 0, collected = 0, creditRemaining = 0, discount = 0;
+  let sales = 0, cash = 0, credit = 0, cost = 0, nInv = 0, collected = 0, creditRemaining = 0;
   db.invoices.forEach(i => {
     if (!inRange(i.date, from, to)) return;
     nInv++;
     sales += i.total;
-    discount += (i.discount || 0);
     let c = 0;
     (i.items || []).forEach(it => { c += (it.cost || 0) * it.qty; });
     cost += c;
@@ -1133,7 +1132,7 @@ function stats(from, to) {
   db.supPays.forEach(p => { if (inRange(p.date, from, to)) purPaid += p.amount; });
   const gross = sales - cost;
   const net = gross - exp + rev;
-  return { sales, cash, credit, cost, nInv, collected, pays, exp, rev, gross, net, creditRemaining, discount, pur, purPaid, retTotal };
+  return { sales, cash, credit, cost, nInv, collected, pays, exp, rev, gross, net, creditRemaining, pur, purPaid, retTotal };
 }
 function invName(i) {
   const c = i.customerId ? findCust(i.customerId) : null;
@@ -1819,18 +1818,17 @@ function invRow(i) {
    ────────────────────────────────────────────────────────────────── */
 function draft() {
   if (!state.inv) {
-    state.inv = { type: 'cash', customerId: '', pay: 'cash', items: [], discount: '', paid: '', note: '', search: '', date: todayISO() };
+    state.inv = { type: 'cash', customerId: '', pay: 'cash', items: [], paid: '', note: '', search: '', date: todayISO() };
   }
   return state.inv;
 }
 function calcDraft() {
   const it = draft();
   const sub = it.items.reduce((s, l) => s + l.price * l.qty, 0);
-  const disc = 0; /* الخصم اتشال: المحل مش بيعمل خصومات */
   const total = sub;
   const paid = it.type === 'cash' ? total : Math.min(P(it.paid), total);
   const rem = it.type === 'cash' ? 0 : total - paid;
-  return { sub, disc, total, paid, rem };
+  return { sub, total, paid, rem };
 }
 function pickListHTML() {
   const it = draft();
@@ -1903,8 +1901,7 @@ function refreshInvoice() {
 
 /* شريط خانات الفاتورة اللي فوق: المخزن، العميل، نوع الفاتورة، طريقة الدفع،
    رقم الفاتورة، التاريخ والوقت، والمدفوع — كلها في سطر واحد على الشاشة الكبيرة.
-   خانات الخصم مكانها محجوز هنا: بتظهر لو SHOW_DISC بقت true (المحل مش بيعمل خصومات دلوقتي). */
-const SHOW_DISC = false;
+   مفيش خصم في البرنامج: المحل مش بيعمل خصومات. */
 function invBarHTML() {
   const it = draft(), c = calcDraft();
   const custs = db.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -1924,10 +1921,6 @@ function invBarHTML() {
   h += '<div class="ib"><label>رقم الفاتورة</label><div class="ib-v n">' + num + '</div></div>';
   h += '<div class="ib"><label>التاريخ</label><input type="date" data-inp="invDate" value="' + esc(it.date) + '"></div>';
   h += '<div class="ib"><label>الوقت</label><div class="ib-v n">' + String(nowLocal()).slice(11, 16) + '</div></div>';
-  if (SHOW_DISC) {
-    h += '<div class="ib"><label>خصم %</label><input class="n" inputmode="decimal" data-inp="discPct" value="" placeholder="0"></div>';
-    h += '<div class="ib"><label>الخصم</label><div class="ib-v n">0.00</div></div>';
-  }
   h += '<div class="ib"><label>المدفوع' + (it.type === 'credit' ? ' (عربون)' : '') + '</label>' +
     (it.type === 'credit'
       ? '<input class="n" inputmode="decimal" data-inp="paid" value="' + esc(it.paid) + '" placeholder="0">'
@@ -2043,7 +2036,7 @@ function saveInvoice() {
     id: uid(), num: num, type: it.type,
     customerId: it.customerId,
     items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
-    discount: 0, tax: 0, pay: it.pay || 'cash', total: c.total, paid: c.paid, note: it.note || '', date: when
+    tax: 0, pay: it.pay || 'cash', total: c.total, paid: c.paid, note: it.note || '', date: when
   };
   inv.items.forEach(l => { const p = findProd(l.pid); if (p) p.qty -= l.qty; });
   db.invoices.push(inv);
@@ -2086,7 +2079,6 @@ function invDetailModal(id) {
   if (!i) return;
   const c = i.customerId ? findCust(i.customerId) : null;
   const sub = invSub(i);
-  const disc = i.discount || 0;
   const tax = i.tax || 0;
   const rows = i.items.map(l => {
     const meta = [l.size, l.color].filter(Boolean).join(' • ');
@@ -2270,7 +2262,7 @@ function draftInvoiceObj() {
     id: 'draft', num: (db.shop.nextNum || (db.invoices.length + 1)), type: it.type,
     customerId: it.customerId || '', pay: it.pay || 'cash',
     items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
-    discount: 0, tax: 0, total: c.total, paid: c.paid,
+    tax: 0, total: c.total, paid: c.paid,
     note: it.note || '', date: (it.date && it.date !== todayISO()) ? it.date + 'T12:00' : nowLocal()
   };
 }
@@ -2354,7 +2346,6 @@ function printInvoiceA4(id) {
   if (!i) return;
   const c = i.customerId ? findCust(i.customerId) : null;
   const sub = invSub(i);
-  const disc = i.discount || 0;
   const tax = i.tax || 0;
   const rows = i.items.map(l => {
     const meta = [l.size, l.color].filter(Boolean).join(' / ');
@@ -4014,7 +4005,6 @@ document.addEventListener('input', function (e) {
   const v = el.value;
   if (k === 'invSearch') { draft().search = v; const p = $('#pickList'); if (p) p.innerHTML = pickListHTML(); }
   else if (k === 'pay') { draft().pay = v; }
-  else if (k === 'disc') { draft().discount = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
   else if (k === 'paid') { draft().paid = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
   else if (k === 'note') { draft().note = v; }
   else if (k === 'invDate') { draft().date = v; }
@@ -4258,7 +4248,7 @@ function seedDemo() {
     const stamp = ymd(dt) + 'T' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
     d.invoices.push({
       id: uid(), num: num, type: type, customerId: custId || '', items: items,
-      discount: 0, total: total, paid: (paid == null ? total : paid), note: '',
+      total: total, paid: (paid == null ? total : paid), note: '',
       date: stamp
     });
     num++;
