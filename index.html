@@ -393,7 +393,7 @@ input[type=date],input[type=month]{min-height:44px}
 .ib .ib-v{padding:5px 7px; font-size:13px; font-weight:700; background:#f4f7fb; border:1px solid var(--line); border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .ib .row{gap:4px}
 .seg.sm button{padding:4px 10px; font-size:12px}
-.inv-table-wrap{overflow-x:auto; margin-top:8px; -webkit-overflow-scrolling:touch}
+.inv-table-wrap{overflow-x:auto; overflow-y:hidden; margin-top:8px; -webkit-overflow-scrolling:touch}
 .entry-table{width:100%; border-collapse:collapse; font-size:13px; min-width:560px}
 .entry-table th{background:#eef2f7; color:#33475f; font-size:11.5px; font-weight:800; text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap}
 .entry-table td{padding:5px 8px; border-bottom:1px solid #eef2f7; vertical-align:middle}
@@ -418,7 +418,27 @@ input[type=date],input[type=month]{min-height:44px}
 .inv-actions input{flex:1 1 200px; min-width:0; padding:7px 9px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit}
 .inv-pick{margin-top:10px; padding-top:8px; border-top:1px dashed var(--line)}
 .inv-pick > input{width:100%; padding:7px 9px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit; margin-bottom:6px}
-.pick-list{max-height:230px; overflow:auto}
+.pick-list{max-height:300px; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch}
+.pick-list .prod-pick{max-height:none; overflow:visible}
+/* نافذة الاختيار (عميل / صنف): بحث فوق، وقايمة بسكرول واحد تحته.
+   النافذة نفسها مش بتسكرول — السكرول في القايمة بس. */
+.pick-modal{overflow:hidden; display:flex; flex-direction:column; max-height:88vh}
+.pick-modal #modalBody{display:flex; flex-direction:column; min-height:0; flex:1 1 auto}
+.picker{display:flex; flex-direction:column; gap:8px; min-height:0; flex:1 1 auto}
+.picker-search{width:100%; padding:9px 11px; font-size:14px; border:1px solid var(--line); border-radius:9px; font-family:inherit; color:inherit; background:#fff}
+.picker-list{flex:1 1 auto; min-height:120px; max-height:52vh; overflow-y:auto; overflow-x:hidden; border:1px solid var(--line); border-radius:10px; background:#fff; -webkit-overflow-scrolling:touch}
+.picker-list .pick{padding:9px 10px}
+.picker-list .prod-pick{max-height:none; overflow:visible}
+.picker-empty{padding:18px 10px; text-align:center; color:var(--muted); font-size:13px}
+/* خانة العميل في شريط الفاتورة: زرار بيفتح نافذة الاختيار */
+.ib-pick{width:100%; text-align:right; padding:5px 7px; font-size:13px; border:1px solid var(--line); border-radius:7px; background:#fff; font-family:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0}
+.ib-pick .v{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ib-pick.ph .v{color:#7a8798}
+.ib-pick .car{font-size:9px; color:#7a8798; flex:0 0 auto}
+/* زر أضف صنف اللي فتح مكان القايمة المفتوحة */
+.inv-add{margin-top:10px}
+.add-line{width:100%; justify-content:center; gap:8px; border:1.5px dashed #9db3cf; background:#f7faff; color:var(--brand-dark); font-weight:800; padding:11px; font-size:14px}
+.add-line:hover{background:#eef4ff}
 .inv-pick .pick{padding:6px 8px}
 .inv-pick .pick .t{font-size:13.5px}
 .inv-pick .pick .s{font-size:11.5px}
@@ -946,7 +966,8 @@ function canTab(tab) {
    فمفيش طريقة يفتح بيها الحسابات أو الأرباح لا من أيقونة ولا من كود. */
 const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout', 'pickRole', 'login',
   'newInvoice', 'setType', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
-  'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custNewInv', 'custSave', 'setStockTab'];
+  'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custNewInv', 'custSave', 'setStockTab',
+  'custPick', 'pickCust', 'prodPick', 'pickProd'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
   return SELLER_ACTS.indexOf(act) >= 0;
@@ -1830,12 +1851,14 @@ function calcDraft() {
   const rem = it.type === 'cash' ? 0 : total - paid;
   return { sub, total, paid, rem };
 }
+/* نص البحث في نافذتي الاختيار — بيتفضل فاضي كل مرة بتفتح */
+let CUSTQ = '', PRODQ = '';
 function pickListHTML() {
   const it = draft();
   if (!db.products.length) {
     return emptyBox('', 'مفيش أصناف في المخزون لسه', '<button class="btn primary mt8" data-act="prodNew">ضيف صنف</button>');
   }
-  const q = norm(it.search);
+  const q = norm(PRODQ);
   let list = db.products.filter(p => !q || norm(p.name + ' ' + (p.size || '') + ' ' + (p.color || '')).indexOf(q) >= 0);
   list = list.sort((a, b) => a.name.localeCompare(b.name, 'ar')).slice(0, 40);
   if (!list.length) return '<div class="empty">مفيش صنف بالاسم ده</div>';
@@ -1843,7 +1866,7 @@ function pickListHTML() {
     const line = it.items.filter(l => l.pid === p.id)[0];
     const avail = p.qty - (line ? line.qty : 0);
     const meta = [p.size, p.color].filter(Boolean).join(' • ');
-    return `<div class="pick" data-act="addLine" data-id="${p.id}">
+    return `<div class="pick" data-act="pickProd" data-id="${p.id}">
       <div class="main">
         <div class="t">${esc(p.name)}</div>
         <div class="s">${meta ? esc(meta) + ' • ' : ''}${p.qty <= 0 ? '<b class="bad-text">خلص من المخزون</b>' : 'متاح ' + p.qty}</div>
@@ -1852,6 +1875,65 @@ function pickListHTML() {
       <button class="add" ${avail <= 0 ? 'style="opacity:.35"' : ''} aria-label="إضافة">+</button>
     </div>`;
   }).join('') + '</div>';
+}
+/* ── اختيار العميل: نافذة فيها بحث فوق (اسم أو رقم) وقايمة بسكرول واحد ── */
+function custPickHTML() {
+  const it = draft();
+  const q = norm(CUSTQ);
+  let list = db.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  if (q) list = list.filter(x => norm((x.name || '') + ' ' + (x.phone || '')).indexOf(q) >= 0);
+  if (!list.length) {
+    return '<div class="picker-empty">' + (db.customers.length ? 'مفيش عميل بالاسم أو الرقم ده' : 'مفيش عملاء لسه — ضيف عميل جديد') + '</div>';
+  }
+  return list.map(x => {
+    const bal = custBalance(x.id);
+    return `<div class="pick" data-act="pickCust" data-id="${x.id}">
+      <div class="main"><div class="t">${esc(x.name)}</div>
+      <div class="s">${x.phone ? esc(x.phone) + ' • ' : ''}عليه ${money(bal)}</div></div>
+      <div class="end">${it.customerId === x.id ? '<span class="mini ok-text">مختار</span>' : '<button class="add" aria-label="اختيار">✓</button>'}</div>
+    </div>`;
+  }).join('');
+}
+function openCustPicker() {
+  CUSTQ = '';
+  openModal('اختار العميل',
+    '<div class="picker">' +
+    '<input class="picker-search" id="custSearch" data-inp="custSearch" placeholder="اكتب اسم العميل أو رقم التليفون...">' +
+    '<div class="picker-list" id="custPickList">' + custPickHTML() + '</div>' +
+    '<button class="btn block" data-act="custNewInv">+ عميل جديد</button>' +
+    '</div>');
+  const m = document.querySelector('#modalRoot .modal'); if (m) m.classList.add('pick-modal');
+  setTimeout(() => { const el = $('#custSearch'); if (el) el.focus(); }, 80);
+}
+function pickCust(id) {
+  const c = findCust(id);
+  if (!c) return;
+  draft().customerId = c.id;
+  closeModal();
+  render();
+  toast('العميل: ' + c.name, 'ok');
+}
+/* ── اختيار الصنف: نافذة فيها بحث فوق وقايمة بسكرول واحد، والضغط يضيف ويقفل ── */
+function openProdPicker() {
+  PRODQ = '';
+  openModal('أضف صنف للفاتورة',
+    '<div class="picker">' +
+    '<input class="picker-search" id="prodSearch" data-inp="prodSearch" placeholder="ابحث باسم الصنف أو المقاس أو اللون...">' +
+    '<div class="picker-list" id="prodPickList">' + pickListHTML() + '</div>' +
+    '</div>');
+  const m = document.querySelector('#modalRoot .modal'); if (m) m.classList.add('pick-modal');
+  setTimeout(() => { const el = $('#prodSearch'); if (el) el.focus(); }, 80);
+}
+function pickProd(id) {
+  const p = findProd(id);
+  if (!p) return;
+  if (p.qty <= 0) { toast('خلص من المخزون', 'bad'); return; }
+  const it = draft();
+  const line = it.items.filter(l => l.pid === id)[0];
+  const inCart = line ? line.qty : 0;
+  if (inCart + 1 > p.qty) { toast('المتاح من ' + p.name + ' هو ' + p.qty + ' بس', 'bad'); return; }
+  addLine(id);   /* بتضيف السطر وتحدّث الجدول والإجماليات */
+  closeModal();  /* وبعدها القايمة بتقفل */
 }
 function cartHTML() {
   const it = draft();
@@ -1904,14 +1986,14 @@ function refreshInvoice() {
    مفيش خصم في البرنامج: المحل مش بيعمل خصومات. */
 function invBarHTML() {
   const it = draft(), c = calcDraft();
-  const custs = db.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const cust = it.customerId ? findCust(it.customerId) : null;
   const num = db.shop.nextNum || (db.invoices.length + 1);
   let h = '<div class="inv-bar">';
   h += '<div class="ib wide"><label>المخزن</label><div class="ib-v">' + esc(db.shop.name) + '</div></div>';
   h += '<div class="ib wide"><label>اسم العميل <b class="req">*</b></label><div class="row" style="gap:4px">' +
-    '<select data-inp="custSel" style="flex:1"><option value="">— اختار العميل —</option>' +
-    custs.map(x => '<option value="' + x.id + '"' + (it.customerId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') +
-    '</select><button class="btn sm" data-act="custNewInv" title="عميل جديد">+</button></div></div>';
+    '<button type="button" class="ib-pick' + (cust ? '' : ' ph') + '" data-act="custPick" style="flex:1"><span class="v">' +
+    esc(cust ? cust.name : '— اختار العميل —') + '</span><span class="car">▼</span></button>' +
+    '<button class="btn sm" data-act="custNewInv" title="عميل جديد">+</button></div></div>';
   h += '<div class="ib"><label>نوع الفاتورة</label><div class="seg sm" style="margin:0">' +
     '<button class="' + (it.type === 'cash' ? 'on' : '') + '" data-act="setType" data-type="cash">نقدي</button>' +
     '<button class="' + (it.type === 'credit' ? 'on' : '') + '" data-act="setType" data-type="credit">آجل</button></div></div>';
@@ -1932,7 +2014,7 @@ function invBarHTML() {
 function invTableHTML() {
   const it = draft();
   if (!it.items.length) {
-    return '<tr class="et-empty"><td colspan="6">لسه مفيش أصناف — ابحث تحت واختار الصنف اللي بيتباع</td></tr>';
+    return '<tr class="et-empty"><td colspan="6">لسه مفيش أصناف — دوس «أضف صنف» واختار الصنف اللي بيتباع</td></tr>';
   }
   return it.items.map(l => '<tr>' +
     '<td class="c-name"><div class="nm">' + esc(l.name) + '</div>' + (l.color ? '<div class="sub">' + esc(l.color) + '</div>' : '') + '</td>' +
@@ -1979,9 +2061,9 @@ function viewInvoice() {
     '<button class="btn primary" id="saveBtn" data-act="saveInvoice">حفظ الفاتورة — ' + egp(c.total) + '</button>' +
     '<button class="btn sm" data-act="go" data-tab="invoices">كل الفواتير</button>' +
     '</div>';
-  h += '<div class="inv-pick">' +
-    '<input data-inp="invSearch" value="' + esc(it.search) + '" placeholder="ابحث باسم الصنف أو المقاس...">' +
-    '<div id="pickList" class="pick-list">' + pickListHTML() + '</div></div>';
+  h += '<div class="inv-add"><button class="btn add-line" data-act="prodPick">' +
+    '<span style="font-size:18px;line-height:1">+</span> أضف صنف للفاتورة' +
+    '<span class="mini" style="font-weight:600;color:#5b6b80">— دوس وابحث بالاسم أو المقاس</span></button></div>';
   h += '</div>';
   return h;
 }
@@ -2404,7 +2486,7 @@ function stockListHTML(list) {
         <div class="s">${meta ? esc(meta) + ' • ' : ''}بيع <b class="n">${money(p.sell)}</b> • شراء <b class="n">${money(p.buy)}</b></div>
       </div>
       <div class="end" style="display:flex;align-items:center;gap:6px">
-        <span class="pill ${p.qty <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${p.qty} قطعة</span>
+        <span class="pill ${p.qty <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${p.qty <= 0 ? 'خلص' : p.qty + ' قطعة'}</span>
         <button class="btn sm" data-act="prodEdit" data-id="${p.id}">تعديل</button>
       </div>
     </div>`;
@@ -3881,6 +3963,10 @@ document.addEventListener('click', function (e) {
     case 'newInvoice': state.inv = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
     case 'setType': { const d = draft(); d.type = typeA; if (typeA === 'cash') d.paid = ''; render(); break; }
     case 'addLine': addLine(id); break;
+    case 'prodPick': openProdPicker(); break;
+    case 'pickProd': pickProd(id); break;
+    case 'custPick': openCustPicker(); break;
+    case 'pickCust': pickCust(id); break;
     case 'qty': changeQty(id, parseInt(el.getAttribute('data-d'), 10) || 1); break;
     case 'delLine': delLine(id); break;
     case 'saveInvoice': saveInvoice(); break;
@@ -4003,7 +4089,8 @@ document.addEventListener('input', function (e) {
   if (!el) return;
   const k = el.getAttribute('data-inp');
   const v = el.value;
-  if (k === 'invSearch') { draft().search = v; const p = $('#pickList'); if (p) p.innerHTML = pickListHTML(); }
+  if (k === 'prodSearch') { PRODQ = v; const p = $('#prodPickList'); if (p) p.innerHTML = pickListHTML(); }
+  else if (k === 'custSearch') { CUSTQ = v; const p = $('#custPickList'); if (p) p.innerHTML = custPickHTML(); }
   else if (k === 'pay') { draft().pay = v; }
   else if (k === 'paid') { draft().paid = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
   else if (k === 'note') { draft().note = v; }
@@ -4097,7 +4184,6 @@ document.addEventListener('change', function (e) {
   else if (k === 'fField') { freeSet('f', el.value, true); }
   else if (k === 'fBold') { freeSet('b', !!el.checked, true); }
   else if (k === 'fRel') { freeSetRel(!!el.checked); }
-  else if (k === 'custSel') { draft().customerId = el.value; render(); }
   else if (k === 'supSel') { purDraft().supplierId = el.value; render(); }
   else if (k === 'expMonth') { state.expMonth = el.value || todayISO().slice(0, 7); render(); }
   else if (k === 'repFrom') { state.repFrom = el.value || state.repFrom; render(); }
