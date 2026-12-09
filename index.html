@@ -745,6 +745,9 @@ body.auth{background:#0f1f38}
 .rc-preview .print-sheet.receipt.rs-l{font-size:12px}
 .rc-preview .print-sheet.receipt.rs-l .r-name,.rc-preview .print-sheet.receipt.rs-l .r-row{font-size:12px}
 .rc-preview .print-sheet.receipt.rs-l .r-shop{font-size:17px}
+/* شكل «مين عمل الحركة» في القوايم والتفاصيل */
+.actor{display:inline-flex;align-items:center;gap:3px;background:#eef2f8;color:#3b5478;border-radius:6px;padding:1px 6px;font-size:11.5px;font-weight:800;line-height:1.7;vertical-align:middle}
+html.dark .actor{background:#25324a;color:#bcd0f0}
 .rc-preview .print-sheet.receipt.rs-l .r-row.big{font-size:14px}
 
 
@@ -2065,7 +2068,7 @@ function invRow(i) {
   return '<div class="item tap" data-act="openInv" data-id="' + i.id + '">' +
     '<div class="main"><div class="t">' + esc(invName(i)) + ' ' +
     '<span class="pill ' + (i.type === 'cash' ? 'ok' : 'warn') + '">' + (i.type === 'cash' ? 'نقدي' : 'آجل') + '</span></div>' +
-    '<div class="s">فاتورة ' + i.num + ' • ' + dShort(i.date) + ' ' + dTime(i.date) + (actorTxt(i) ? ' • ' + esc(actorTxt(i)) : '') + '</div></div>' +
+    '<div class="s">فاتورة ' + i.num + ' • ' + dShort(i.date) + ' ' + dTime(i.date) + ' • ' + actorChip(i) + '</div></div>' +
     '<div class="end"><div class="amt n">' + money(i.total) + '</div>' +
     (rem > 0 ? '<div class="mini bad-text n">باقي ' + money(rem) + '</div>' : '') + '</div></div>';
 }
@@ -2355,7 +2358,7 @@ function viewSavedInvoice(i) {
     </tr>`;
   }).join('');
   let h = '<div class="inv-sheet">';
-  h += '<div class="banner" style="background:#e8f5ec;color:#1b7f4b"><div><b>الفاتورة اتحفظت — رقم ' + i.num + '</b>' + (actorTxt(i) ? 'اتحفظت بواسطة ' + esc(actorTxt(i)) + '. ' : '') +
+  h += '<div class="banner" style="background:#e8f5ec;color:#1b7f4b"><div><b>الفاتورة اتحفظت — رقم ' + i.num + '</b>' + 'اتحفظت بواسطة ' + actorChip(i) + '. ' +
     'الأصناف اتخصمت من المخزون، والحساب اتحدّث. الفاتورة تحت زي ما هي، وتقدر تطبعها دلوقتي أو ترجع لها من «كل الفواتير».</div></div>';
   h += '<div class="inv-bar">' +
     '<div class="ib wide"><label>العميل</label><div class="ib-v">' + esc(c ? c.name : 'عميل نقدي') + '</div></div>' +
@@ -2567,7 +2570,7 @@ function invDetailModal(id) {
     </tr>`;
   }).join('');
   openModal('فاتورة رقم ' + i.num,
-    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${modeName(i.mode)} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''}${actorTxt(i) ? ' • بواسطة ' + esc(actorTxt(i)) : ''}</div>
+    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${modeName(i.mode)} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''} • بواسطة ${actorChip(i)}</div>
     <table class="inv-table">
       <thead><tr><th class="c-item">الصنف</th><th class="c-desc">الوصف</th><th class="c-num">الكمية</th><th class="c-num">سعر الوحدة</th><th class="c-num">الإجمالي</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -2890,7 +2893,7 @@ function stockListHTML(list) {
       <div class="item">
         <div class="main">
           <div class="t">${esc(p.name)}</div>
-          <div class="s">${cols.length ? 'ألوان: ' + esc(cols.join(' / ')) + ' • ' : ''}${sizes.length ? 'مقاسات: ' + esc(sizes.join(' / ')) + ' • ' : ''}قطاعي <b class="n">${money(pRetail(p))}</b> • جملة <b class="n">${money(pWhole(p))}</b> • شراء <b class="n">${money(p.buy)}</b>${actorTxt(p) ? ' • آخر تعديل: ' + esc(actorTxt(p)) : ''}</div>
+          <div class="s">${cols.length ? 'ألوان: ' + esc(cols.join(' / ')) + ' • ' : ''}${sizes.length ? 'مقاسات: ' + esc(sizes.join(' / ')) + ' • ' : ''}قطاعي <b class="n">${money(pRetail(p))}</b> • جملة <b class="n">${money(pWhole(p))}</b> • شراء <b class="n">${money(p.buy)}</b> • آخر تعديل: ${actorChip(p)}</div>
         </div>
         <div class="end" style="display:flex;align-items:center;gap:6px">
           <span class="pill ${tot <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${tot <= 0 ? 'خلص' : tot + ' قطعة'}</span>
@@ -3220,7 +3223,7 @@ function viewCustomerDetail() {
       const p = r.pay;
       return `<div class="item">
         <div class="main"><div class="t"><span class="pill ok">دفعة</span></div>
-        <div class="s">${dShort(p.date)} ${dTime(p.date)}${p.note ? ' • ' + esc(p.note) : ''}${actorTxt(p) ? ' • ' + esc(actorTxt(p)) : ''}</div></div>
+        <div class="s">${dShort(p.date)} ${dTime(p.date)}${p.note ? ' • ' + esc(p.note) : ''} • ${actorChip(p)}</div></div>
         <div class="end" style="display:flex;align-items:center;gap:6px">
           <div class="amt n ok-text">+ ${money(p.amount)}</div>
           <button class="btn sm" data-act="printPay" data-id="${p.id}">إيصال</button>
@@ -3367,7 +3370,7 @@ function payReceiptHTML(p) {
     ${row('طريقة الدفع', payName(p.pay))}
     ${row('المتبقي بعد الدفعة', money(ba.after), true)}
     <div class="r-line"></div>
-    <div class="r-foot">${actorTxt(p) ? 'سجّلها: ' + esc(actorTxt(p)) : esc(db.shop.name)}</div>
+    <div class="r-foot">سجّلها: ${actorChip(p)}</div>
   </div>`;
 }
 function payA4HTML(p) {
@@ -3376,7 +3379,7 @@ function payA4HTML(p) {
   const row = (k, v, b) => `<tr><td>${esc(k)}</td><td${b ? ' style="font-weight:800"' : ''}>${v}</td></tr>`;
   return `<div class="print-sheet">
     <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>إيصال سداد دفعة</div></div></div>
-      <div style="text-align:left"><div>إيصال رقم ${p.num || '—'}</div><div>${dShort(p.date)} ${dTime(p.date)}</div>${actorTxt(p) ? '<div>' + esc(actorTxt(p)) + '</div>' : ''}</div></div>
+      <div style="text-align:left"><div>إيصال رقم ${p.num || '—'}</div><div>${dShort(p.date)} ${dTime(p.date)}</div><div>${actorChip(p)}</div></div></div>
     <table>
       <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
       ${row('العميل', esc(c ? c.name : 'عميل محذوف'))}
@@ -4203,6 +4206,12 @@ function actorTxt(o) {
   if (r && n && n !== r) return r + ' — ' + n;
   return r || n;
 }
+/* نفس النص بس لو السجل قديم ومتسجلش عليه مين عمله بنكتب «مش مسجّل» بدل ما الخانة تفضل فاضية */
+function actorShow(o) { return actorTxt(o) || 'مش مسجّل'; }
+/* شكل موحّد بيبان في القوايم والتفاصيل: شيب صغير فيه أيقونة شخص + مين عمل الحركة */
+function actorChip(o) {
+  return '<span class="actor" title="مين عمل الحركة"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>' + esc(actorShow(o)) + '</span>';
+}
 
 const THEME_KEY = 'elmona_theme';
 const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -4311,7 +4320,7 @@ function viewClose() {
     '<div class="mini" style="flex:1;text-align:left">' + (saved ? 'اليوم ده متقفل ومحفوظ' : 'لسه متقفلش — اكتب كاش البداية والكاش اللي عدّيته') + '</div></div></div>';
 
   if (saved) {
-    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + (actorTxt(saved) ? ' بواسطة ' + esc(actorTxt(saved)) : '') + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
+    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + ' بواسطة ' + actorChip(saved) + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
     const drift = closeDrift(saved, cur);
     if (drift.length) {
       h += '<div class="banner" style="background:#fdf6e3;color:#8a5a00"><div><b>فيه حركة بعد التقفيل</b>' + esc(drift.join(' • ')) + '. الحركة دي مش داخلة في التقفيل المحفوظ — سجّل تقفيل تاني لما تحب، أو راجعها في التقارير.</div></div>';
@@ -4439,7 +4448,7 @@ function closeReceiptHTML(c) {
     ${row('اللي عدّه', money(c.counted))}
     ${row('الفرق', diffTxt, true)}
     <div class="r-line"></div>
-    <div class="r-foot">${dShort(c.date)} ${String(c.at).slice(11, 16)}${actorTxt(c) ? ' • ' + esc(actorTxt(c)) : ''}</div>
+    <div class="r-foot">${dShort(c.date)} ${String(c.at).slice(11, 16)} • ${actorChip(c)}</div>
     ${c.note ? '<div class="r-foot">' + esc(c.note) + '</div>' : ''}
   </div>`;
 }
@@ -4453,7 +4462,7 @@ function closeA4HTML(c) {
   const dSupCash = c.supCash != null ? c.supCash : c.supPaid;
   return `<div class="print-sheet">
     <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>تقفيل يوم ${dShort(c.date)}</div></div></div>
-      <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div>${actorTxt(c) ? '<div>' + esc(actorTxt(c)) + '</div>' : ''}</div></div>
+      <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div><div>${actorChip(c)}</div></div></div>
     <table>
       <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
       ${row('إجمالي المبيعات (' + arCount(c.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة') + ')', money(c.sales))}
@@ -4585,7 +4594,7 @@ function viewReceipts() {
     const c = findCust(p.customerId);
     return `<div class="item"><div class="main">
       <div class="t">${esc(c ? c.name : 'عميل محذوف')} <span class="pill">إيصال ${p.num || '—'}</span></div>
-      <div class="s"><span class="n">${dShort(p.date)}</span> • ${payName(p.pay)}${p.note ? ' • ' + esc(p.note) : ''}${actorTxt(p) ? ' • ' + esc(actorTxt(p)) : ''}</div>
+      <div class="s"><span class="n">${dShort(p.date)}</span> • ${payName(p.pay)}${p.note ? ' • ' + esc(p.note) : ''} • ${actorChip(p)}</div>
       </div><div class="end" style="display:flex;align-items:center;gap:6px">
         <b class="n ok-text">${money(p.amount)}</b>
         <button class="btn sm" data-act="printPay" data-id="${p.id}">إيصال</button>
@@ -4755,7 +4764,7 @@ function viewReturns() {
     const c = inv && inv.customerId ? findCust(inv.customerId) : null;
     return `<div class="item"><div class="main">
       <div class="t">فاتورة ${r.num}${c ? ' — ' + esc(c.name) : ''}</div>
-      <div class="s"><span class="n">${dShort(r.date)}</span> • ${r.items.length} صنف${r.note ? ' • ' + esc(r.note) : ''}${actorTxt(r) ? ' • ' + esc(actorTxt(r)) : ''}</div>
+      <div class="s"><span class="n">${dShort(r.date)}</span> • ${r.items.length} صنف${r.note ? ' • ' + esc(r.note) : ''} • ${actorChip(r)}</div>
       </div><div class="end"><b class="n bad-text">${money(r.total)}</b></div></div>`;
   }).join('') + '</div>' : '<div class="empty">مفيش مرتجعات لسه</div>';
   h += '</div>';
