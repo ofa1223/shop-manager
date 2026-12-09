@@ -332,14 +332,43 @@ function loadDB() {
   } catch (e) { }
   return null;
 }
+let __snap = null;
 function save() {
   try {
     const prev = localStorage.getItem(KEY);
     if (prev) localStorage.setItem(BKEY, prev);
     localStorage.setItem(KEY, JSON.stringify(db));
+    STORAGE_OK = true;
+    __snap = JSON.stringify(db);
+    return true;
   } catch (e) {
-    toast('مش قادر يحفظ البيانات. خد نسخة احتياطية من الإعدادات.', 'bad');
+    STORAGE_OK = false;
+    return false;
   }
+}
+function rollback() {
+  if (!__snap) return;
+  try { db = fixDB(JSON.parse(__snap)); } catch (e) { }
+}
+function saveFailUI() {
+  const mb = document.getElementById('modalBody');
+  if (mb && !mb.querySelector('.savefail')) {
+    const box = document.createElement('div');
+    box.className = 'savefail';
+    box.innerHTML = '<div style="background:#fdeaea;color:#7f1d1d;border:1px solid #f5c2c2;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13.5px;line-height:1.75">' +
+      '<b>مش اتحفظ!</b> المتصفح رفض يحفظ البيانات (الذاكرة ممكن تكون مليانة، أو نافذة خاصة، أو التخزين مقفول). ' +
+      'اللي كتبته لسه في الشاشة زي ما هو — جرب تحفظ تاني، أو نزّل نسخة احتياطية من الإعدادات، وافتح الملف في Chrome أو Edge عادي.</div>';
+    mb.insertBefore(box, mb.firstChild);
+  }
+  toast('مش اتحفظ! البيانات لسه في الشاشة', 'bad');
+}
+function failSave() {
+  rollback();
+  STORAGE_OK = false;
+  saveFailUI();
+  render();
+  try { window.scrollTo(0, 0); } catch (e) { }
+  return false;
 }
 
 /* ---------- حسابات ---------- */
@@ -531,7 +560,7 @@ function viewHome() {
 
   if (db.demo) {
     h += '<div class="banner"><div><b>دي نسخة تجريبية فيها بيانات وهمية</b>' +
-      'جرب براحتك: اعمل فواتير، ضيف أصناف وعملاء. لما تبدأ شغل حقيقي امسح البيانات دي من <b>الإعدادات</b> أو من الزرار تحت.</div></div>';
+      'جرب براحتك: اعمل فواتير، ضيف أصناف وعملاء. لما تبدأ شغل حقيقي امسح البيانات دي من <b>الإعدادات</b> — اللي إنت عملته هيفضل.</div></div>';
   }
 
   h += '<div class="grid">' +
@@ -771,7 +800,7 @@ function saveInvoice() {
   inv.items.forEach(l => { const p = findProd(l.pid); if (p) p.qty -= l.qty; });
   db.invoices.push(inv);
   db.shop.nextNum = num + 1;
-  save();
+  if (!save()) return failSave();
   state.inv = null;
   render();
   invSavedModal(inv);
@@ -926,7 +955,8 @@ function prodSave(id) {
   } else {
     db.products.push({ id: uid(), name: name, size: size, color: color, buy: buy, sell: sell, qty: qty, created: nowLocal() });
   }
-  save(); closeModal(); render();
+  if (!save()) return failSave();
+  closeModal(); render();
   toast('تم الحفظ', 'ok');
 }
 function prodDel(id) {
@@ -937,7 +967,8 @@ function prodDel(id) {
     .then(ok => {
       if (!ok) return;
       db.products = db.products.filter(x => x.id !== id);
-      save(); closeModal(); render(); toast('تم المسح');
+      if (!save()) return failSave();
+      closeModal(); render(); toast('تم المسح');
     });
 }
 
@@ -1039,7 +1070,8 @@ function custSave(id) {
     db.customers.push(c);
     if (state.inv && state.inv.type === 'credit') state.inv.customerId = c.id;
   }
-  save(); closeModal(); render(); toast('تم الحفظ', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم الحفظ', 'ok');
 }
 function custDel(id) {
   const c = findCust(id);
@@ -1058,14 +1090,16 @@ function custDel(id) {
         db.customers = db.customers.filter(x => x.id !== id);
         db.payments = db.payments.filter(p => p.customerId !== id);
         db.invoices.forEach(i => { if (i.customerId === id) i.customerId = ''; });
-        save(); state.tab = 'customers'; render(); toast('تم المسح');
+        if (!save()) return failSave();
+        state.tab = 'customers'; render(); toast('تم المسح');
       });
     return;
   }
   confirmBox('هتمسح العميل ده؟', 'امسح', true).then(ok => {
     if (!ok) return;
     db.customers = db.customers.filter(x => x.id !== id);
-    save(); state.tab = 'customers'; render(); toast('تم المسح');
+    if (!save()) return failSave();
+    state.tab = 'customers'; render(); toast('تم المسح');
   });
 }
 
@@ -1087,13 +1121,15 @@ function paySave(cid) {
   const note = ($('#payNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
   db.payments.push({ id: uid(), customerId: cid, amount: amt, date: date + 'T12:00', note: note });
-  save(); closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
 }
 function payDel(id) {
   confirmBox('هتمسح الدفعة دي؟', 'امسح', true).then(ok => {
     if (!ok) return;
     db.payments = db.payments.filter(p => p.id !== id);
-    save(); render(); toast('تم المسح');
+    if (!save()) return failSave();
+    render(); toast('تم المسح');
   });
 }
 
@@ -1141,7 +1177,8 @@ function expSave() {
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
   db.expenses.push({ id: uid(), cat: cat, amount: amt, date: date + 'T12:00', note: note });
   state.expMonth = date.slice(0, 7);
-  save(); closeModal(); render(); toast('تم تسجيل المصروف', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم تسجيل المصروف', 'ok');
 }
 function revModal() {
   openModal('إيراد جديد',
@@ -1158,7 +1195,8 @@ function revSave() {
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
   db.revenues.push({ id: uid(), source: src, amount: amt, date: date + 'T12:00', note: note });
   state.expMonth = date.slice(0, 7);
-  save(); closeModal(); render(); toast('تم تسجيل الإيراد', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم تسجيل الإيراد', 'ok');
 }
 
 /* ---------- الموردين ---------- */
@@ -1259,7 +1297,8 @@ function supSave(id) {
     db.suppliers.push(x);
     if (state.pur) state.pur.supplierId = x.id;
   }
-  save(); closeModal(); render(); toast('تم الحفظ', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم الحفظ', 'ok');
 }
 function supDel(id) {
   const x = findSup(id);
@@ -1274,14 +1313,16 @@ function supDel(id) {
         db.suppliers = db.suppliers.filter(y => y.id !== id);
         db.supPays = db.supPays.filter(p => p.supplierId !== id);
         db.purchases.forEach(p => { if (p.supplierId === id) p.supplierId = ''; });
-        save(); state.stockTab = 'sup'; state.tab = 'stock'; render(); toast('تم المسح');
+        if (!save()) return failSave();
+        state.stockTab = 'sup'; state.tab = 'stock'; render(); toast('تم المسح');
       });
     return;
   }
   confirmBox('هتمسح المورد ده؟', 'امسح', true).then(ok => {
     if (!ok) return;
     db.suppliers = db.suppliers.filter(y => y.id !== id);
-    save(); state.stockTab = 'sup'; state.tab = 'stock'; render(); toast('تم المسح');
+    if (!save()) return failSave();
+    state.stockTab = 'sup'; state.tab = 'stock'; render(); toast('تم المسح');
   });
 }
 function supPayModal(id) {
@@ -1302,7 +1343,8 @@ function supPaySave(id) {
   const note = ($('#spNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
   db.supPays.push({ id: uid(), supplierId: id, amount: amt, date: date + 'T12:00', note: note });
-  save(); closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
+  if (!save()) return failSave();
+  closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
 }
 
 /* ---------- فاتورة شراء ---------- */
@@ -1439,7 +1481,7 @@ function savePurchase() {
   });
   db.purchases.push(pur);
   db.shop.nextPurchase = num + 1;
-  save();
+  if (!save()) return failSave();
   state.pur = null;
   state.tab = 'supplier';
   state.sid = pur.supplierId;
@@ -1494,7 +1536,8 @@ function delPur(id) {
       if (!ok) return;
       p.items.forEach(l => { const pr = findProd(l.pid); if (pr) pr.qty -= l.qty; });
       db.purchases = db.purchases.filter(x => x.id !== id);
-      save(); closeModal(); render(); toast('تم مسح الشراء');
+      if (!save()) return failSave();
+      closeModal(); render(); toast('تم مسح الشراء');
     });
 }
 
@@ -1714,8 +1757,8 @@ function viewSettings() {
 
   if (db.demo) {
     h += `<div class="card"><h3>البيانات التجريبية</h3>
-      <div class="hint" style="margin-bottom:10px">في بيانات وهمية للعرض. امسحها عشان تبدأ شغل حقيقي.</div>
-      <button class="btn warn block" data-act="clearDemo">امسح البيانات التجريبية وابدأ من الأول</button></div>`;
+      <div class="hint" style="margin-bottom:10px">في بيانات وهمية للعرض. امسحها عشان تبدأ شغل حقيقي — <b>اللي إنت عملته هيفضل</b>، بيمسح البيانات التجريبية بس.</div>
+      <button class="btn warn block" data-act="clearDemo">امسح البيانات التجريبية</button></div>`;
   }
 
   h += `<div class="card"><h3>منطقة الخطر</h3>
@@ -1731,7 +1774,13 @@ function saveShop() {
   const ls = Math.max(0, Math.round(parseNum($('[data-inp="lowStock"]').value)));
   db.shop.name = nm || 'محل الملابس';
   db.shop.lowStock = ls;
-  save(); render(); toast('تم الحفظ', 'ok');
+  if (!save()) {
+    failSave();
+    const a = $('[data-inp="shopName"]'); if (a) a.value = nm;
+    const b = $('[data-inp="lowStock"]'); if (b) b.value = String(ls);
+    return;
+  }
+  render(); toast('تم الحفظ', 'ok');
 }
 function backupExport() {
   const data = JSON.stringify(db);
@@ -1744,7 +1793,7 @@ function backupExport() {
     a.click();
     setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { } a.remove(); }, 2000);
     db.shop.lastBackup = todayISO();
-    save(); render();
+    if (save()) render(); else failSave();
     toast('تم تنزيل النسخة الاحتياطية', 'ok');
   } catch (e) {
     toast('المتصفح مش سامح بالتنزيل — استخدم «نسخ البيانات كنص»', 'bad');
@@ -1782,8 +1831,8 @@ function applyImport(txt) {
     .then(ok => {
       if (!ok) return;
       db = fixDB(d);
-      db.demo = false;
-      save();
+      db.demo = DEMO_KEYS.some(k => (db[k] || []).some(x => x && x.demo));
+      if (!save()) return failSave();
       closeModal();
       state.tab = 'home';
       render();
@@ -1795,6 +1844,104 @@ function importFile(file) {
   fr.onload = () => applyImport(String(fr.result));
   fr.onerror = () => toast('مش قادر أقرا الملف', 'bad');
   fr.readAsText(file, 'utf-8');
+}
+
+/* ---------- مسح البيانات التجريبية ---------- */
+const DEMO_KEYS = ['products', 'customers', 'invoices', 'payments', 'expenses', 'revenues', 'suppliers', 'purchases', 'supPays'];
+function demoSummary() {
+  const demo = {}, real = {};
+  DEMO_KEYS.forEach(k => {
+    demo[k] = (db[k] || []).filter(x => x && x.demo).length;
+    real[k] = (db[k] || []).filter(x => x && !x.demo).length;
+  });
+  return { demo: demo, real: real };
+}
+function clearDemoModal() {
+  const s = demoSummary();
+  const tagged = DEMO_KEYS.reduce((n, k) => n + s.demo[k], 0);
+  if (!tagged) {
+    // بيانات قديمة اتحفظت قبل ما نسجل إنها تجريبية — مش هنمسح حاجة من غير ما نتأكد
+    openModal('مسح البيانات التجريبية',
+      '<div class="hint" style="font-size:13.5px;line-height:1.9;margin-bottom:12px">' +
+      'البيانات اللي في البرنامج دي اتحفظت من نسخة قديمة، ومش مسجل عليها إنها تجريبية، فمش هقدر أمسح التجريبي بس وأسيب بتاعك.<br><br>' +
+      'الأمان إنك تنزّل نسخة احتياطية الأول. ولو عايز تبدأ نضيف من الأول، امسح كل حاجة وارجع من النسخة لو احتجت.' +
+      '</div>' +
+      '<button class="btn block" data-act="backupExport">نزّل نسخة احتياطية الأول</button>' +
+      '<button class="btn danger block mt8" data-act="clearAll">امسح كل حاجة وابدأ من الأول</button>' +
+      '<button class="btn block mt8" data-act="closeModal">إلغاء</button>');
+    return;
+  }
+  const parts = [];
+  if (s.demo.products) parts.push(arCount(s.demo.products, 'صنف واحد', 'صنفين', 'أصناف', 'صنف'));
+  if (s.demo.invoices) parts.push(arCount(s.demo.invoices, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'));
+  if (s.demo.customers) parts.push(arCount(s.demo.customers, 'عميل واحد', 'عميلين', 'عملاء', 'عميل'));
+  if (s.demo.suppliers) parts.push(arCount(s.demo.suppliers, 'مورد واحد', 'موردين', 'موردين', 'مورد'));
+  if (s.demo.expenses) parts.push(arCount(s.demo.expenses, 'مصروف واحد', 'مصروفين', 'مصروفات', 'مصروف'));
+  const realBits = [];
+  if (s.real.products) realBits.push(arCount(s.real.products, 'صنف واحد', 'صنفين', 'أصناف', 'صنف'));
+  if (s.real.invoices) realBits.push(arCount(s.real.invoices, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'));
+  if (s.real.customers) realBits.push(arCount(s.real.customers, 'عميل واحد', 'عميلين', 'عملاء', 'عميل'));
+  if (s.real.suppliers) realBits.push(arCount(s.real.suppliers, 'مورد واحد', 'موردين', 'موردين', 'مورد'));
+  const hasReal = realBits.length > 0;
+  openModal('مسح البيانات التجريبية',
+    '<div class="hint" style="font-size:13.5px;line-height:1.9;margin-bottom:12px">' +
+    'هيمسح <b>البيانات التجريبية بس</b>: ' + esc(parts.length ? parts.join('، ') : 'مفيش بيانات تجريبية') + '.' +
+    (hasReal
+      ? '<br><br><b>كل حاجة إنت عملتها هتفضل زي ما هي</b>: ' + esc(realBits.join('، ')) + '.'
+      : '<br><br>لسه مفيش حاجة من عندك، فالبرنامج هيفضل فاضي وجاهز لشغلك.') +
+    '<br><br>الأحسن تنزّل نسخة احتياطية الأول، تبقى مطمن.</div>' +
+    '<button class="btn block" data-act="backupExport">نزّل نسخة احتياطية الأول</button>' +
+    '<button class="btn warn block mt8" data-act="clearDemoGo">امسح البيانات التجريبية</button>' +
+    '<button class="btn block mt8" data-act="closeModal">إلغاء</button>');
+}
+function clearDemoData() {
+  const keepP = {}, keepC = {}, keepS = {};
+  db.invoices.forEach(i => {
+    if (i.demo) return;
+    (i.items || []).forEach(l => { if (l && l.pid) keepP[l.pid] = 1; });
+    if (i.customerId) keepC[i.customerId] = 1;
+  });
+  db.purchases.forEach(p => {
+    if (p.demo) return;
+    (p.items || []).forEach(l => { if (l && l.pid) keepP[l.pid] = 1; });
+    if (p.supplierId) keepS[p.supplierId] = 1;
+  });
+  db.payments.forEach(p => { if (!p.demo && p.customerId) keepC[p.customerId] = 1; });
+  db.supPays.forEach(p => { if (!p.demo && p.supplierId) keepS[p.supplierId] = 1; });
+
+  // كميات الفواتير والمشتريات التجريبية ترجع زي ما كانت للأصناف الحقيقية
+  db.invoices.forEach(i => { if (i.demo) (i.items || []).forEach(l => { const pr = findProd(l.pid); if (pr && !pr.demo) pr.qty += l.qty; }); });
+  db.purchases.forEach(p => { if (p.demo) (p.items || []).forEach(l => { const pr = findProd(l.pid); if (pr && !pr.demo) pr.qty = Math.max(0, pr.qty - l.qty); }); });
+
+  let removed = 0;
+  ['invoices', 'purchases', 'payments', 'supPays', 'expenses', 'revenues'].forEach(k => {
+    const before = db[k].length;
+    db[k] = db[k].filter(x => !x.demo);
+    removed += before - db[k].length;
+  });
+  const cutList = (k, keep) => {
+    const before = db[k].length;
+    db[k] = db[k].filter(x => {
+      if (!x.demo) return true;
+      if (keep[x.id]) { x.demo = false; return true; }  // مستخدم في فاتورة أو شراء حقيقي — يفضل
+      return false;
+    });
+    removed += before - db[k].length;
+  };
+  cutList('products', keepP);
+  cutList('customers', keepC);
+  cutList('suppliers', keepS);
+
+  db.demo = DEMO_KEYS.some(k => db[k].some(x => x && x.demo));
+  if (!db.demo && DEMO_KEYS.every(k => db[k].length === 0)) {
+    const nm = db.shop.name;
+    db = blankDB();
+    db.shop.name = nm;
+    db.demo = false;
+  }
+  const keptReal = db.products.length + db.invoices.length + db.customers.length + db.suppliers.length;
+  if (!keptReal) return 'تم — البرنامج جاهز لشغلك';
+  return 'اتمسح ' + removed + ' سجل تجريبي — وبياناتك فضلت زي ما هي';
 }
 
 /* ---------- أحداث ---------- */
@@ -1810,7 +1957,8 @@ function delInv(id) {
       if (!ok) return;
       (i.items || []).forEach(l => { const p = findProd(l.pid); if (p) p.qty += l.qty; });
       db.invoices = db.invoices.filter(x => x.id !== id);
-      save(); closeModal(); render(); toast('تم مسح الفاتورة');
+      if (!save()) return failSave();
+      closeModal(); render(); toast('تم مسح الفاتورة');
     });
 }
 function presetRange(p) {
@@ -1835,6 +1983,7 @@ function presetRange(p) {
 document.addEventListener('click', function (e) {
   const el = e.target.closest ? e.target.closest('[data-act]') : null;
   if (!el) return;
+  __snap = JSON.stringify(db);
   const act = el.getAttribute('data-act');
   const id = el.getAttribute('data-id') || '';
   const tabA = el.getAttribute('data-tab') || '';
@@ -1870,12 +2019,12 @@ document.addEventListener('click', function (e) {
     case 'expNew': expModal(); break;
     case 'expSave': expSave(); break;
     case 'expDel':
-      confirmBox('هتمسح المصروف ده؟', 'امسح', true).then(ok => { if (!ok) return; db.expenses = db.expenses.filter(x => x.id !== id); save(); render(); toast('تم المسح'); });
+      confirmBox('هتمسح المصروف ده؟', 'امسح', true).then(ok => { if (!ok) return; db.expenses = db.expenses.filter(x => x.id !== id); if (!save()) return failSave(); render(); toast('تم المسح'); });
       break;
     case 'revNew': revModal(); break;
     case 'revSave': revSave(); break;
     case 'revDel':
-      confirmBox('هتمسح الإيراد ده؟', 'امسح', true).then(ok => { if (!ok) return; db.revenues = db.revenues.filter(x => x.id !== id); save(); render(); toast('تم المسح'); });
+      confirmBox('هتمسح الإيراد ده؟', 'امسح', true).then(ok => { if (!ok) return; db.revenues = db.revenues.filter(x => x.id !== id); if (!save()) return failSave(); render(); toast('تم المسح'); });
       break;
     case 'setExpTab': state.expTab = tabA; render(); break;
     case 'preset': presetRange(el.getAttribute('data-p')); render(); break;
@@ -1888,7 +2037,7 @@ document.addEventListener('click', function (e) {
     case 'supPay': supPayModal(id); break;
     case 'supPaySave': supPaySave(id); break;
     case 'supPayDel':
-      confirmBox('هتمسح الدفعة دي؟', 'امسح', true).then(ok => { if (!ok) return; db.supPays = db.supPays.filter(x => x.id !== id); save(); render(); toast('تم المسح'); });
+      confirmBox('هتمسح الدفعة دي؟', 'امسح', true).then(ok => { if (!ok) return; db.supPays = db.supPays.filter(x => x.id !== id); if (!save()) return failSave(); render(); toast('تم المسح'); });
       break;
     case 'purNew': { state.pur = null; const pp = purDraft(); if (id) pp.supplierId = id; state.tab = 'purchase'; render(); window.scrollTo(0, 0); break; }
     case 'addPurLine': addPurLine(id); break;
@@ -1904,14 +2053,16 @@ document.addEventListener('click', function (e) {
     case 'restoreText': restoreTextModal(); break;
     case 'restoreApply': { const t = $('#rsText'); if (t) applyImport(t.value); break; }
     case 'printReport': printReport(); break;
-    case 'clearDemo':
-      confirmBox('هتمسح كل البيانات التجريبية وتفضل ببرنامج فاضي جاهز لشغلك.<br><br>متأكد؟', 'امسح وابدأ', true).then(ok => {
-        if (!ok) return;
-        const name = db.shop.name;
-        db = blankDB(); db.shop.name = name; db.demo = false;
-        save(); state.tab = 'home'; state.inv = null; render(); toast('تم — البرنامج جاهز لشغلك', 'ok');
-      });
+    case 'clearDemo': clearDemoModal(); break;
+    case 'clearDemoGo': {
+      const msg = clearDemoData();
+      if (!save()) return failSave();
+      closeModal();
+      state.tab = 'home'; state.inv = null; state.pur = null; state.cid = null; state.sid = null;
+      render(); window.scrollTo(0, 0);
+      toast(msg, 'ok');
       break;
+    }
     case 'clearAll':
       confirmBox('هتمسح <b>كل</b> البيانات نهائي: الأصناف، العملاء، الفواتير، المصروفات.<br><br>خد نسخة احتياطية الأول لو مش متأكد.', 'امسح كل حاجة', true).then(ok => {
         if (!ok) return;
@@ -1919,7 +2070,9 @@ document.addEventListener('click', function (e) {
           if (!ok2) return;
           const name = db.shop.name;
           db = blankDB(); db.shop.name = name; db.demo = false;
-          save(); state.tab = 'home'; state.inv = null; render(); toast('تم مسح كل البيانات');
+          if (!save()) return failSave();
+          state.tab = 'home'; state.inv = null; state.pur = null; state.cid = null; state.sid = null;
+          render(); toast('تم مسح كل البيانات');
         });
       });
       break;
@@ -2084,6 +2237,7 @@ function seedDemo() {
   d.expenses.push({ id: uid(), cat: 'كهرباء ومياه', amount: 25000, date: daysAgo(2) + 'T10:00', note: '' });
   d.expenses.push({ id: uid(), cat: 'مواصلات', amount: 8000, date: daysAgo(1) + 'T10:00', note: 'توصيل أوردرات' });
   d.revenues.push({ id: uid(), source: 'بيع كراتين فاضية', amount: 15000, date: daysAgo(3) + 'T10:00', note: '' });
+  ['products', 'customers', 'invoices', 'payments', 'expenses', 'revenues', 'suppliers', 'purchases', 'supPays'].forEach(k => d[k].forEach(x => { x.demo = true; }));
   db = d;
   save();
 }
@@ -2099,4 +2253,4 @@ function seedDemo() {
 })();
 </script>
 </body>
-</html>
+  </html>
