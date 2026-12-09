@@ -324,7 +324,8 @@ input[type=date],input[type=month]{min-height:44px}
   .topbar,#tabs,#toastRoot,#modalRoot,#app,.noprint{display:none!important}
   .wrap{max-width:none; padding:0}
   #printArea{display:block; padding:0}
-  .print-sheet{font-family:"Segoe UI",Tahoma,Arial,sans-serif; color:#000; direction:rtl; padding:6px 4px; font-size:13px}
+  .print-sheet{font-family:"Segoe UI",Tahoma,Arial,sans-serif; color:#000; direction:rtl; padding:6px 4px; font-size:13px;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact}
   .print-sheet h1{font-size:20px; margin:0 0 2px}
   .print-sheet .ph{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px}
   .print-sheet table{width:100%; border-collapse:collapse; margin:10px 0}
@@ -397,8 +398,12 @@ input[type=date],input[type=month]{min-height:44px}
 @media print{
   html.p80 body{background:#fff; width:80mm}
   html.p80 #printArea{padding:0; width:80mm}
+  /* الورقة الحرة على الطابعة: من غير ظل ولا خلفية، 76 مم في نص 80 مم */
+  html.p80 .free-stage{background:#fff; border:0; padding:0; display:block; max-height:none; overflow:visible}
+  html.p80 .free-sheet{box-shadow:none; margin:0 auto; width:76mm; background:#fff;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact}
   html.p80 .print-sheet.receipt{
-    width:76mm; margin:0; padding:0 2mm 3mm; direction:rtl;
+    width:76mm; margin:0 auto; padding:0 2mm 3mm; direction:rtl;
     font-family:Tahoma,Arial,"Segoe UI",sans-serif;
     color:#000; background:#fff; font-size:10.5px; line-height:1.45
   }
@@ -483,6 +488,19 @@ input[type=date],input[type=month]{min-height:44px}
 @media(min-width:1340px){
   .tiles{grid-template-columns:repeat(6,1fr)}
 }
+
+/* النصوص الإضافية على التصميم الجاهز: مكانها بالمليمتر فوق الورقة */
+.print-sheet.receipt{position:relative}
+.r-extra{position:absolute; line-height:1.3; color:#000; white-space:pre-wrap; word-break:break-word; z-index:2}
+.rc-preview .r-extra{cursor:grab; outline:1px dashed #b9c6d8; outline-offset:1mm}
+.rc-preview .r-extra:hover{outline-color:#2b6cb0}
+.xt-row{border:1px solid var(--line); border-radius:10px; padding:8px; margin-top:8px; background:#fbfdff}
+.xt-three{display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:6px}
+.xt-three label{font-size:10.5px; color:#5b6b80; display:block; margin-bottom:2px}
+
+/* علامة المسودة اللي بتطلع تحت الورقة لما يطبع قبل الحفظ */
+.draft-mark{width:76mm; margin:2mm auto 0; text-align:center; font-size:9px; color:#000;
+  font-family:Tahoma,Arial,sans-serif; border-top:1px dashed #000; padding-top:1mm}
 
 /* ===== التصميم الحر للفاتورة: ورقة 76 مم والعناصر بتتحرك بالمليمتر ===== */
 .free-stage{background:#eef2f7; border:1px dashed #cbd5e1; border-radius:10px; padding:10px;
@@ -883,7 +901,7 @@ function canTab(tab) {
 /* الأفعال المسموحة للبائع. أي فعل مش في القايمة دي بيترفض له،
    فمفيش طريقة يفتح بيها الحسابات أو الأرباح لا من أيقونة ولا من كود. */
 const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout', 'pickRole', 'login',
-  'newInvoice', 'setType', 'addLine', 'qty', 'delLine', 'saveInvoice', 'openInv', 'printInv', 'printInvA4',
+  'newInvoice', 'setType', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
   'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custNewInv', 'custSave', 'setStockTab'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
@@ -1227,6 +1245,7 @@ function render() {
   const warn = STORAGE_OK ? '' : '<div class="banner" style="background:#fdeaea;color:#7f1d1d"><div><b>المتصفح ده مش بيحفظ البيانات</b>لو قفلت الصفحة هتضيع كل حاجة. افتح الملف في Chrome أو Edge، ومتفتحهوش في نافذة خاصة (Incognito). وخد نسخة احتياطية دلوقتي.</div></div>';
   app.innerHTML = warn + html + footHTML();
   if (state.tab === 'design' && state.dsnMode === 'free') freeLayout(app);
+  if (state.tab === 'design' && state.dsnMode !== 'free') fitExtras(app);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -1312,11 +1331,8 @@ function viewDesign() {
 function designReadyHTML() {
   const d = dsnDraft();
   const tog = (k, label) => `<label class="tg"><input type="checkbox" data-inp="d_${k}" ${d[k] ? 'checked' : ''}><span>${label}</span></label>`;
-  let h = '<div class="row" style="margin-bottom:10px; gap:8px; flex-wrap:wrap">' +
-    '<button class="btn sm" data-act="go" data-tab="settings">‹ الإعدادات</button>' +
-    '<div style="flex:1"></div>' +
-    '<button class="btn primary" data-act="designSave">حفظ الشكل</button></div>';
-  h += '<div class="design-grid">';
+  /* شريط الحفظ والرجوع فوق في viewDesign — مش محتاجينه هنا تاني */
+  let h = '<div class="design-grid">';
   h += '<div class="card"><h3>التصميم</h3>' +
     '<div class="chips" style="margin-bottom:12px">' +
     ['a', 'b', 'c'].map(k => `<button class="chip ${d.style === k ? 'on' : ''}" data-act="setDsn" data-k="style" data-v="${k}">${k === 'a' ? 'كلاسيك' : k === 'b' ? 'جريء' : 'بسيط'}</button>`).join('') +
@@ -1330,11 +1346,51 @@ function designReadyHTML() {
     tog('customer', 'العميل') + tog('pay', 'طريقة الدفع') + tog('balance', 'رصيد العميل') + tog('thanks', 'سطر الشكر') + '</div>' +
     '<div class="hint" style="margin-top:10px">أي تغيير بيظهر في المعاينة على طول. اضغط «حفظ الشكل» لما يعجبك.</div>' +
     '</div>';
-  h += '<div class="card"><h3>المعاينة <span class="sub">80 مم</span></h3>' +
-    '<div class="rc-preview">' + receiptHTML(sampleInvoice(), d) + '</div></div>';
+  /* المعاينة فوق والنصوص تحتها عشان الاتنين يبانوا مع بعض على الشاشة */
+  h += '<div>' +
+    '<div class="card"><h3>المعاينة <span class="sub">80 مم</span></h3>' +
+    '<div class="hint" style="margin-bottom:6px">اسحب أي نص إضافي في المعاينة على مكانه.</div>' +
+    '<div class="rc-preview">' + receiptHTML(sampleInvoice(), d) + '</div></div>' +
+    dsnTextsHTML(d) + '</div>';
   h += '</div>';
   return h;
 }
+
+/* لوحة النصوص الإضافية: كل نص بيتكتب ويتظبط مكانه وحجمه ومحاذاته */
+function dsnTextsHTML(d) {
+  const list = d.texts || [];
+  let h = '<div class="card"><h3>نصوص إضافية <span class="sub">تطلع في الطباعة</span></h3>' +
+    '<div class="hint">زود كلام على الفاتورة زي سياسة الاستبدال أو رقم واتساب. اكتبه، واسحبه في المعاينة على مكانه، أو ظبط الأرقام.</div>' +
+    '<button class="btn soft block mt8" data-act="dsnTxtAdd">+ نص جديد</button>';
+  if (!list.length) h += '<div class="hint center mt8">مفيش نصوص زيادة لحد دلوقتي.</div>';
+  list.forEach(t => {
+    h += '<div class="xt-row">' +
+      '<div class="row" style="gap:6px">' +
+        '<input data-inp="d_txtT" data-id="' + t.id + '" value="' + esc(t.t || '') + '" placeholder="اكتب الكلام هنا" style="flex:1">' +
+        '<button class="del-btn" data-act="dsnTxtDel" data-id="' + t.id + '" aria-label="مسح">×</button>' +
+      '</div>' +
+      '<div class="row" style="gap:6px; margin-top:6px; flex-wrap:wrap">' +
+        '<div class="seg" style="margin:0">' +
+          '<button class="' + (t.a === 'r' ? 'on' : '') + '" data-act="dsnTxtA" data-id="' + t.id + '" data-v="r">يمين</button>' +
+          '<button class="' + (t.a === 'c' ? 'on' : '') + '" data-act="dsnTxtA" data-id="' + t.id + '" data-v="c">وسط</button>' +
+          '<button class="' + (t.a === 'l' ? 'on' : '') + '" data-act="dsnTxtA" data-id="' + t.id + '" data-v="l">شمال</button></div>' +
+        '<button class="btn sm ' + (t.b ? 'primary' : '') + '" data-act="dsnTxtB" data-id="' + t.id + '">عريض</button>' +
+        '<select data-inp="d_txtAn" data-id="' + t.id + '" style="flex:1; min-width:130px">' +
+          '<option value="bot"' + (t.an === 'bot' ? ' selected' : '') + '>من تحت (بعد الأصناف)</option>' +
+          '<option value="top"' + (t.an === 'top' ? ' selected' : '') + '>من فوق (من أول الورقة)</option></select>' +
+      '</div>' +
+      '<div class="xt-three">' +
+        '<div><label>حجم الخط (مم)</label><input type="number" step="0.2" min="1.5" max="12" data-inp="d_txtS" data-id="' + t.id + '" value="' + (t.s || 2.8) + '"></div>' +
+        '<div><label>من الشمال (مم)</label><input type="number" step="0.5" min="0" max="72" data-inp="d_txtX" data-id="' + t.id + '" value="' + (t.x || 0) + '"></div>' +
+        '<div><label>بُعد رأسي (مم)</label><input type="number" step="0.5" min="0" max="200" data-inp="d_txtY" data-id="' + t.id + '" value="' + (t.y || 0) + '"></div>' +
+      '</div>' +
+    '</div>';
+  });
+  return h + '</div>';
+}
+/* دوال مساعدة للنصوص الإضافية */
+function xtFind(id) { const d = dsnDraft(); return (d.texts || []).filter(x => x.id === id)[0]; }
+function dsnPaint() { const box = document.querySelector('.rc-preview'); if (box) box.innerHTML = receiptHTML(sampleInvoice(), dsnDraft()); fitExtras(box); }
 
 function setDsn(k, v) {
   const d = dsnDraft();
@@ -1836,7 +1892,9 @@ function viewInvoice() {
       : '') +
     `<div id="totalsBox">${totalsHTML()}</div>` +
     `<div class="field mt8"><label>ملاحظات (اختياري)</label><input data-inp="note" value="${esc(it.note)}" placeholder="مثال: هيرجع يستبدل مقاس"></div>` +
-    `<button class="btn primary block lg mt8" id="saveBtn" data-act="saveInvoice">حفظ الفاتورة — ${egp(c.total)}</button>` +
+    `<div class="row mt8" style="gap:8px">
+      <button class="btn primary" style="flex:1" id="saveBtn" data-act="saveInvoice">حفظ الفاتورة — ${egp(c.total)}</button>
+      <button class="btn" data-act="printDraft">طباعة</button></div>` +
     '<div class="hint center mt8">لو غلطت في فاتورة، افتحها من الرئيسية وامسحها — المخزون بيرجع زي ما كان.</div>' +
     '</div>';
 
@@ -2000,11 +2058,60 @@ function DSN() {
     customer: d.customer !== false,
     pay: d.pay !== false,
     balance: d.balance !== false,
-    thanks: d.thanks !== false
+    thanks: d.thanks !== false,
+    texts: d.texts || []
   };
 }
 /* اللوجو: اللي المستخدم رافعه لو موجود، وإلا اللوجو الأصلي */
 function logoData() { return db.shop.logo || LOGO; }
+
+/* قد إيه الورقة محتاجة تطول من تحت عشان النصوص اللي مكانها من تحت تلاقي مكان فاضي */
+function extraPad(d) {
+  const list = ((d && d.texts) || []).filter(t => t.an !== 'top' && String(t.t || '').trim());
+  let pad = 0;
+  list.forEach(t => { pad = Math.max(pad, (Number(t.y) || 0) + (Number(t.s) || 2.8) * 1.5 + 1); });
+  return Math.round(pad * 10) / 10;
+}
+
+/* النصوص الإضافية على التصميم الجاهز: كل نص ليه مكانه بالمليمتر وحجمه ومحاذاته.
+   x من شمال الورقة، و y من فوق أو من تحت حسب an.
+   نفس الدالة بتشتغل في المعاينة والطباعة عشان اللي يتشاف هو اللي يطلع. */
+function extraHTML(d) {
+  const list = (d && d.texts) || [];
+  return list.filter(t => String(t.t || '').trim()).map(t => {
+    const x = Math.max(0, Math.min(72, Number(t.x) || 0));
+    const w = Math.max(10, 72 - x);
+    const pos = t.an === 'top' ? 'top:' + (Number(t.y) || 0) + 'mm' : 'bottom:' + (Number(t.y) || 0) + 'mm';
+    const al = t.a === 'c' ? 'center' : (t.a === 'l' ? 'left' : 'right');
+    return '<div class="r-extra" data-xt="' + t.id + '" style="left:' + x + 'mm;' + pos +
+      ';width:' + w + 'mm;font-size:' + (Number(t.s) || 2.8) + 'mm;text-align:' + al +
+      ';font-weight:' + (t.b ? 800 : 400) + '">' + esc(t.t) + '</div>';
+  }).join('');
+}
+
+/* بعد ما الورقة تترسم بنقيس طول النصوص اللي من تحت بالمليمتر الحقيقي
+   ونطوّل الورقة على قدهم، عشان الكلام ميجيش فوق سطر الشكر. */
+function fitExtras(root) {
+  const sheet = (root || document).querySelector('.print-sheet.receipt');
+  if (!sheet) return;
+  const list = sheet.querySelectorAll('.r-extra');
+  if (!list.length) { sheet.style.paddingBottom = '3mm'; return; }
+  const ppm = sheet.getBoundingClientRect().width / 76 || 3.78;
+  let need = 0;
+  for (let n = 0; n < list.length; n++) {
+    const el = list[n];
+    if (!el.style.bottom) continue;
+    const y = parseFloat(el.style.bottom) || 0;
+    const h = el.getBoundingClientRect().height / ppm;
+    const sz = parseFloat(el.style.fontSize) || 2.8;
+    const wd = parseFloat(el.style.width) || 72;
+    const cpl = Math.max(6, Math.floor(wd / (sz * 0.52)));
+    const lines = Math.max(1, Math.ceil(String(el.textContent || '').length / cpl));
+    const est = y + lines * sz * 1.45 + 1.5;
+    need = Math.max(need, est, y + h + 1.5);
+  }
+  sheet.style.paddingBottom = Math.max(3, Math.round(need * 10) / 10) + 'mm';
+}
 
 /* بتبني شكل الريسيت بس، من غير طباعة — بتستخدمها الطباعة والمعاينة. */
 function receiptHTML(i, dIn) {
@@ -2042,7 +2149,8 @@ function receiptHTML(i, dIn) {
   const rows = `<div class="r-row"><span class="k">فاتورة رقم</span><b class="n">${i.num}</b></div>
     ${d.date ? `<div class="r-row"><span class="k">التاريخ</span><b class="n">${dShort(i.date)}</b></div>` : ''}
     ${d.customer ? `<div class="r-row"><span class="k">العميل</span><b>${esc(c ? c.name : 'عميل نقدي')}</b></div>` : ''}`;
-  return `<div class="print-sheet receipt rc rc-${style} rs-${d.size}">
+  const padB = Math.max(3, extraPad(d));
+  return `<div class="print-sheet receipt rc rc-${style} rs-${d.size}" style="padding-bottom:${padB}mm">
     <div class="r-head">${head}</div>
     <div class="r-line"></div>
     ${style === 'b' ? box : rows}
@@ -2057,12 +2165,35 @@ function receiptHTML(i, dIn) {
     ${bal}
     <div class="r-line"></div>
     ${d.thanks ? '<div class="r-foot">شكراً لتعاملكم معنا</div>' : ''}
+    ${extraHTML(d)}
   </div>`;
 }
 
+/* فاتورة من المسودة اللي على الشاشة — عشان يطبع قبل ما يحفظ.
+   مش بتلمس المخزون ولا الحسابات ولا قايمة الفواتير. */
+function draftInvoiceObj() {
+  const it = draft();
+  if (!it.items.length) { toast('ضيف صنف للفاتورة الأول', 'bad'); return null; }
+  const c = calcDraft();
+  return {
+    id: 'draft', num: (db.shop.nextNum || (db.invoices.length + 1)), type: it.type,
+    customerId: it.customerId || '', pay: it.pay || 'cash',
+    items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
+    discount: 0, tax: 0, total: c.total, paid: c.paid,
+    note: it.note || '', date: (it.date && it.date !== todayISO()) ? it.date + 'T12:00' : nowLocal()
+  };
+}
+function printDraft() {
+  const o = draftInvoiceObj();
+  if (!o) return;
+  printObj(o, true);
+}
 function printReceipt(id) {
   const i = db.invoices.filter(x => x.id === id)[0];
   if (!i) return;
+  printObj(i, false);
+}
+function printObj(i, isDraft) {
   const fr = FREE();
   if (fr) {
     /* التصميم الحر: بنحط الورقة، نظبط مكان صندوق الإجمالي على آخر الجدول،
@@ -2077,8 +2208,17 @@ function printReceipt(id) {
     pa.setAttribute('style', oldCss);
   } else {
     $('#printArea').innerHTML = receiptHTML(i);
+    const pa0 = $('#printArea');
+    const oldCss0 = pa0.getAttribute('style') || '';
+    pa0.setAttribute('style', 'display:block;position:fixed;left:-10000px;top:0;width:80mm');
+    fitExtras(pa0);
+    pa0.setAttribute('style', oldCss0);
     setPageSize('@page{size:80mm auto; margin:0}');
     document.documentElement.classList.add('p80');
+  }
+  if (isDraft) {
+    const pa = $('#printArea');
+    if (pa) pa.insertAdjacentHTML('beforeend', '<div class="draft-mark">مسودة — لم تُحفظ</div>');
   }
   const old = document.title;
   document.title = 'فاتورة ' + i.num;
@@ -2325,6 +2465,7 @@ function custModal(id) {
   setTimeout(() => { const el = $('#cName'); if (el) el.focus(); }, 80);
 }
 function custSave(id) {
+  if (!$('#cName')) return;
   const name = ($('#cName').value || '').trim();
   const phone = ($('#cPhone').value || '').trim();
   const note = ($('#cNote').value || '').trim();
@@ -3634,6 +3775,7 @@ document.addEventListener('click', function (e) {
     case 'qty': changeQty(id, parseInt(el.getAttribute('data-d'), 10) || 1); break;
     case 'delLine': delLine(id); break;
     case 'saveInvoice': saveInvoice(); break;
+    case 'printDraft': printDraft(); break;
     case 'openInv': invDetailModal(id); break;
     case 'printInv': printInvoice(id, '80'); break;
     case 'printInvA4': printInvoice(id, 'a4'); break;
@@ -3701,6 +3843,14 @@ document.addEventListener('click', function (e) {
     case 'freeSave': freeSave(); break;
     case 'freeReset': freeReset(); break;
     case 'setDsn': setDsn(el.getAttribute('data-k'), el.getAttribute('data-v')); break;
+    case 'dsnTxtAdd': {
+      const d = dsnDraft(); d.texts = d.texts || [];
+      d.texts.push({ id: uid(), t: 'كلام جديد', x: 0, y: 3, s: 2.8, a: 'c', b: false, an: 'bot' });
+      render(); break;
+    }
+    case 'dsnTxtDel': { const d = dsnDraft(); d.texts = (d.texts || []).filter(x => x.id !== id); render(); break; }
+    case 'dsnTxtA': { const t = xtFind(id); if (t) { t.a = el.getAttribute('data-v') || 'r'; render(); } break; }
+    case 'dsnTxtB': { const t = xtFind(id); if (t) { t.b = !t.b; render(); } break; }
     case 'designSave': saveDesign(); break;
     case 'setPass': setPass(el.getAttribute('data-role')); break;
     case 'retNew': retNew(); break;
@@ -3754,7 +3904,10 @@ document.addEventListener('input', function (e) {
     const pid = el.getAttribute('data-id');
     const l = draft().items.filter(x => x.pid === pid)[0];
     if (l) {
-      l.price = P(v);
+      /* سعر السطر بيتغيّر في الفاتورة بس — مش بيرجع للمخزون ولا للفواتير القديمة.
+         مفيش سعر بالسالب. */
+      const pv = P(v) || 0;
+      l.price = pv < 0 ? 0 : pv;
       const t = $('#totalsBox'); if (t) t.innerHTML = totalsHTML();
       const lt = document.querySelector('[data-lt="' + pid + '"]');
       if (lt) lt.textContent = money(l.price * l.qty);
@@ -3789,6 +3942,10 @@ document.addEventListener('input', function (e) {
     if (q) list = list.filter(x => norm(x.name + ' ' + (x.phone || '')).indexOf(q) >= 0);
     const box = $('#supList'); if (box) box.innerHTML = supplierListHTML(list);
   }
+  else if (k === 'd_txtT') { const t = xtFind(el.getAttribute('data-id')); if (t) { t.t = v; dsnPaint(); } }
+  else if (k === 'd_txtS') { const t = xtFind(el.getAttribute('data-id')); if (t) { t.s = Math.max(1.5, Math.min(12, parseFloat(v) || 2.8)); dsnPaint(); } }
+  else if (k === 'd_txtX') { const t = xtFind(el.getAttribute('data-id')); if (t) { t.x = Math.max(0, Math.min(72, parseFloat(v) || 0)); dsnPaint(); } }
+  else if (k === 'd_txtY') { const t = xtFind(el.getAttribute('data-id')); if (t) { t.y = Math.max(0, Math.min(200, parseFloat(v) || 0)); dsnPaint(); } }
   else if (k === 'fText') { freeSet('t', v, true); }
   else if (k === 'fSize') { freeSet('s', parseFloat(v) || 3.4, true); const sv = $('#fSizeVal'); if (sv) sv.textContent = v; }
   else if (k === 'fW') { freeSet('w', Math.max(5, Math.min(76, parseFloat(v) || 20)), true); }
@@ -3810,7 +3967,8 @@ document.addEventListener('change', function (e) {
   const el = e.target.closest ? e.target.closest('[data-inp]') : null;
   if (!el) return;
   const k = el.getAttribute('data-inp');
-  if (k === 'fField') { freeSet('f', el.value, true); }
+  if (k === 'd_txtAn') { const t = xtFind(el.getAttribute('data-id')); if (t) { t.an = el.value; render(); } }
+  else if (k === 'fField') { freeSet('f', el.value, true); }
   else if (k === 'fBold') { freeSet('b', !!el.checked, true); }
   else if (k === 'fRel') { freeSetRel(!!el.checked); }
   else if (k === 'custSel') { draft().customerId = el.value; render(); }
@@ -3823,6 +3981,33 @@ document.addEventListener('change', function (e) {
 
 /* سحب عناصر التصميم الحر: بنحرك العنصر على طول ونسجل مكانه بالمليمتر */
 document.addEventListener('pointerdown', function (e) {
+  /* سحب النصوص الإضافية في معاينة التصميم الجاهز */
+  const xt = e.target.closest ? e.target.closest('.rc-preview .r-extra') : null;
+  if (xt) {
+    const t = xtFind(xt.getAttribute('data-xt'));
+    const sheet = xt.closest('.print-sheet.receipt');
+    if (t && sheet) {
+      e.preventDefault();
+      const ppm = sheet.getBoundingClientRect().width / 76;
+      const sx = e.clientX, sy = e.clientY, ox = Number(t.x) || 0, oy = Number(t.y) || 0;
+      const move = function (ev) {
+        const dx = (ev.clientX - sx) / ppm, dy = (ev.clientY - sy) / ppm;
+        t.x = Math.max(0, Math.min(72, Math.round((ox + dx) * 10) / 10));
+        t.y = Math.max(0, Math.min(200, Math.round((oy + (t.an === 'top' ? dy : -dy)) * 10) / 10));
+        xt.style.left = t.x + 'mm';
+        xt.style[t.an === 'top' ? 'top' : 'bottom'] = t.y + 'mm';
+        xt.style.width = Math.max(10, 72 - t.x) + 'mm';
+      };
+      const up = function () {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        render();
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      return;
+    }
+  }
   const el = e.target.closest ? e.target.closest('.free-edit .fe') : null;
   if (!el) return;
   const id = el.getAttribute('data-feid');
