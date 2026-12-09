@@ -382,6 +382,49 @@ input[type=date],input[type=month]{min-height:44px}
   .print-sheet .foot{margin-top:26px; padding-top:10px; border-top:1px solid #e8e8e8; text-align:center; font-size:11px; color:#888}
 }
 
+/* ===== شاشة الفاتورة: كثيفة المعلومات زي برامج الكاشير ===== */
+.inv-sheet{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 10px 8px}
+.inv-bar{display:flex; flex-wrap:wrap; gap:6px 8px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+.ib{flex:1 1 112px; min-width:0}
+.ib.wide{flex:2 1 180px}
+.ib label{display:block; font-size:10.5px; color:#5b6b80; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ib label .req{color:#b02a24}
+.ib select,.ib input{width:100%; padding:5px 7px; font-size:13px; border:1px solid var(--line); border-radius:7px; background:#fff; font-family:inherit; color:inherit}
+.ib .ib-v{padding:5px 7px; font-size:13px; font-weight:700; background:#f4f7fb; border:1px solid var(--line); border-radius:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ib .row{gap:4px}
+.seg.sm button{padding:4px 10px; font-size:12px}
+.inv-table-wrap{overflow-x:auto; margin-top:8px; -webkit-overflow-scrolling:touch}
+.entry-table{width:100%; border-collapse:collapse; font-size:13px; min-width:560px}
+.entry-table th{background:#eef2f7; color:#33475f; font-size:11.5px; font-weight:800; text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap}
+.entry-table td{padding:5px 8px; border-bottom:1px solid #eef2f7; vertical-align:middle}
+.entry-table tr:last-child td{border-bottom:0}
+.entry-table .c-unit{width:78px; color:#5b6b80}
+.entry-table .c-qty{width:120px}
+.entry-table .c-price{width:104px}
+.entry-table .c-val{width:106px; font-weight:800; text-align:left; direction:ltr}
+.entry-table .c-del{width:38px}
+.entry-table .c-name .nm{font-weight:700}
+.entry-table .c-name .sub{font-size:11px; color:#6b7c93}
+.entry-table .price-in{width:90px; padding:4px 6px; font-size:13px; text-align:center; border:1px solid var(--line); border-radius:7px; font-family:inherit; color:inherit}
+.qty.sm button{width:26px; height:26px; font-size:16px}
+.qty.sm input{width:42px; height:26px; border:0; text-align:center; font-weight:700; font-size:13px; background:#fff; font-family:inherit; color:inherit; padding:0}
+.et-empty td{text-align:center; color:#7a8798; padding:20px 8px; font-size:12.5px}
+.inv-foot{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:flex-end; padding:8px 4px 2px; border-top:1px solid var(--line); margin-top:2px}
+.inv-foot .if{display:flex; align-items:baseline; gap:6px; font-size:12px; color:#5b6b80}
+.inv-foot .if b{font-size:14px; color:var(--ink)}
+.inv-foot .if.grand{background:#eef4ff; border:1px solid #cfdcf0; border-radius:8px; padding:4px 10px}
+.inv-foot .if.grand b{font-size:17px; color:var(--brand-dark)}
+.inv-actions{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px}
+.inv-actions input{flex:1 1 200px; min-width:0; padding:7px 9px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit}
+.inv-pick{margin-top:10px; padding-top:8px; border-top:1px dashed var(--line)}
+.inv-pick > input{width:100%; padding:7px 9px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit; margin-bottom:6px}
+.pick-list{max-height:230px; overflow:auto}
+.inv-pick .pick{padding:6px 8px}
+.inv-pick .pick .t{font-size:13.5px}
+.inv-pick .pick .s{font-size:11.5px}
+.inv-pick .pick .add{width:28px; height:28px; font-size:19px}
+
+
 /* شبكة أيقونات الرئيسية */
 .tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
 .tile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:14px 6px; border:1px solid var(--line); border-radius:12px; background:var(--card); cursor:pointer; font:inherit; color:inherit; -webkit-tap-highlight-color:transparent}
@@ -1848,58 +1891,105 @@ function totalsHTML() {
   return h;
 }
 function refreshInvoice() {
-  const c = $('#cartBox'); if (c) c.innerHTML = cartHTML();
-  const t = $('#totalsBox'); if (t) t.innerHTML = totalsHTML();
+  const c = $('#cartBox'); if (c) c.innerHTML = invTableHTML();
+  const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML();
   const p = $('#pickList'); if (p) p.innerHTML = pickListHTML();
   const s = $('#saveBtn');
   if (s) s.textContent = 'حفظ الفاتورة — ' + egp(calcDraft().total);
+  const pb = $('#paidBox'); if (pb) pb.textContent = egp(calcDraft().paid);
   const cc = $('#cartCount');
   if (cc) cc.textContent = arCount(draft().items.length, 'صنف واحد', 'صنفين', 'أصناف', 'صنف');
 }
 
-function viewInvoice() {
+/* شريط خانات الفاتورة اللي فوق: المخزن، العميل، نوع الفاتورة، طريقة الدفع،
+   رقم الفاتورة، التاريخ والوقت، والمدفوع — كلها في سطر واحد على الشاشة الكبيرة.
+   خانات الخصم مكانها محجوز هنا: بتظهر لو SHOW_DISC بقت true (المحل مش بيعمل خصومات دلوقتي). */
+const SHOW_DISC = false;
+function invBarHTML() {
   const it = draft(), c = calcDraft();
   const custs = db.customers.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  let h = '<div class="row" style="align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap">' +
-    '<div class="seg" style="margin:0">' +
-    `<button class="${it.type === 'cash' ? 'on' : ''}" data-act="setType" data-type="cash">فاتورة نقدي</button>` +
-    `<button class="${it.type === 'credit' ? 'on' : ''}" data-act="setType" data-type="credit">فاتورة آجل</button></div>` +
-    '<div style="flex:1"></div>' +
-    '<button class="btn sm" data-act="go" data-tab="invoices">كل الفواتير</button></div>';
-
-  let left = '', right = '';
-
-  /* العميل مطلوب في الفاتورة النقدي والآجل — مفيش فاتورة من غير اسم عميل */
-  left += '<div class="card"><h3>العميل</h3><div class="row">' +
-    `<select data-inp="custSel" style="flex:1"><option value="">— اختار العميل —</option>` +
-    custs.map(x => `<option value="${x.id}"${it.customerId === x.id ? ' selected' : ''}>${esc(x.name)}${x.phone ? ' \u2066— ' + esc(x.phone) + '\u2069' : ''}</option>`).join('') +
-    '</select><button class="btn soft" data-act="custNewInv">+ عميل</button></div>' +
-    (custs.length ? '' : '<div class="hint warn">مفيش عملاء مسجلين. دوس «+ عميل» وضيف العميل الأول.</div>') +
-    (it.type === 'credit' && it.customerId && canTab('customers') ? `<div class="hint">عليه دلوقتي: <b>${egp(custBalance(it.customerId))}</b></div>` : '') +
-    '</div>';
-
-  left += '<div class="card"><h3>ضيف أصناف <span class="sub">دوس على الصنف يضاف للفاتورة</span></h3>' +
-    `<input placeholder="دور باسم الصنف أو المقاس..." data-inp="invSearch" value="${esc(it.search)}" style="margin-bottom:8px">` +
-    `<div id="pickList">${pickListHTML()}</div></div>`;
-
-  right += `<div class="card"><h3>الفاتورة <span class="sub" id="cartCount">${arCount(it.items.length, 'صنف واحد', 'صنفين', 'أصناف', 'صنف')}</span></h3><div id="cartBox">${cartHTML()}</div></div>`;
-
-  right += '<div class="card"><h3>الحساب</h3><div class="two">' +
-    `<div class="field"><label>طريقة الدفع</label><select data-inp="pay">${PAY_METHODS.map(m => `<option value="${m.id}"${(it.pay || 'cash') === m.id ? ' selected' : ''}>${m.name}</option>`).join('')}</select></div>` +
-    `<div class="field"><label>تاريخ الفاتورة</label><input type="date" data-inp="invDate" value="${esc(it.date)}"></div>` +
-    '</div>' +
+  const num = db.shop.nextNum || (db.invoices.length + 1);
+  let h = '<div class="inv-bar">';
+  h += '<div class="ib wide"><label>المخزن</label><div class="ib-v">' + esc(db.shop.name) + '</div></div>';
+  h += '<div class="ib wide"><label>اسم العميل <b class="req">*</b></label><div class="row" style="gap:4px">' +
+    '<select data-inp="custSel" style="flex:1"><option value="">— اختار العميل —</option>' +
+    custs.map(x => '<option value="' + x.id + '"' + (it.customerId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') +
+    '</select><button class="btn sm" data-act="custNewInv" title="عميل جديد">+</button></div></div>';
+  h += '<div class="ib"><label>نوع الفاتورة</label><div class="seg sm" style="margin:0">' +
+    '<button class="' + (it.type === 'cash' ? 'on' : '') + '" data-act="setType" data-type="cash">نقدي</button>' +
+    '<button class="' + (it.type === 'credit' ? 'on' : '') + '" data-act="setType" data-type="credit">آجل</button></div></div>';
+  h += '<div class="ib"><label>طريقة الدفع</label><select data-inp="pay">' +
+    PAY_METHODS.map(m => '<option value="' + m.id + '"' + ((it.pay || 'cash') === m.id ? ' selected' : '') + '>' + m.name + '</option>').join('') +
+    '</select></div>';
+  h += '<div class="ib"><label>رقم الفاتورة</label><div class="ib-v n">' + num + '</div></div>';
+  h += '<div class="ib"><label>التاريخ</label><input type="date" data-inp="invDate" value="' + esc(it.date) + '"></div>';
+  h += '<div class="ib"><label>الوقت</label><div class="ib-v n">' + String(nowLocal()).slice(11, 16) + '</div></div>';
+  if (SHOW_DISC) {
+    h += '<div class="ib"><label>خصم %</label><input class="n" inputmode="decimal" data-inp="discPct" value="" placeholder="0"></div>';
+    h += '<div class="ib"><label>الخصم</label><div class="ib-v n">0.00</div></div>';
+  }
+  h += '<div class="ib"><label>المدفوع' + (it.type === 'credit' ? ' (عربون)' : '') + '</label>' +
     (it.type === 'credit'
-      ? `<div class="field"><label>مدفوع الآن (عربون)</label><input inputmode="decimal" data-inp="paid" value="${esc(it.paid)}" placeholder="0"></div>`
-      : '') +
-    `<div id="totalsBox">${totalsHTML()}</div>` +
-    `<div class="field mt8"><label>ملاحظات (اختياري)</label><input data-inp="note" value="${esc(it.note)}" placeholder="مثال: هيرجع يستبدل مقاس"></div>` +
-    `<div class="row mt8" style="gap:8px">
-      <button class="btn primary" style="flex:1" id="saveBtn" data-act="saveInvoice">حفظ الفاتورة — ${egp(c.total)}</button>
-      <button class="btn" data-act="printDraft">طباعة</button></div>` +
-    '<div class="hint center mt8">لو غلطت في فاتورة، افتحها من الرئيسية وامسحها — المخزون بيرجع زي ما كان.</div>' +
-    '</div>';
+      ? '<input class="n" inputmode="decimal" data-inp="paid" value="' + esc(it.paid) + '" placeholder="0">'
+      : '<div class="ib-v n" id="paidBox">' + egp(c.paid) + '</div>') + '</div>';
+  return h + '</div>';
+}
 
-  h += `<div class="inv-grid"><div class="inv-col">${left}</div><div class="inv-col">${right}</div></div>`;
+/* جدول الأصناف: اسم الصنف، الوحدة، الكمية، السعر، القيمة */
+function invTableHTML() {
+  const it = draft();
+  if (!it.items.length) {
+    return '<tr class="et-empty"><td colspan="6">لسه مفيش أصناف — ابحث تحت واختار الصنف اللي بيتباع</td></tr>';
+  }
+  return it.items.map(l => '<tr>' +
+    '<td class="c-name"><div class="nm">' + esc(l.name) + '</div>' + (l.color ? '<div class="sub">' + esc(l.color) + '</div>' : '') + '</td>' +
+    '<td class="c-unit">' + esc(l.size || '—') + '</td>' +
+    '<td class="c-qty"><div class="qty sm">' +
+      '<button data-act="qty" data-id="' + l.pid + '" data-d="-1" aria-label="أقل">−</button>' +
+      '<input class="n" inputmode="numeric" data-inp="lineQty" data-id="' + l.pid + '" value="' + l.qty + '" aria-label="الكمية">' +
+      '<button data-act="qty" data-id="' + l.pid + '" data-d="1" aria-label="أكتر">+</button>' +
+    '</div></td>' +
+    '<td class="c-price"><input class="price-in n" inputmode="decimal" data-inp="linePrice" data-id="' + l.pid + '" value="' + (l.price / 100).toFixed(2) + '" aria-label="السعر"></td>' +
+    '<td class="c-val n" data-lt="' + l.pid + '">' + money(l.price * l.qty) + '</td>' +
+    '<td class="c-del"><button class="del-btn" data-act="delLine" data-id="' + l.pid + '" aria-label="حذف">×</button></td>' +
+    '</tr>').join('');
+}
+
+/* سطر الإجمالي تحت الجدول */
+function invTotalsHTML() {
+  const it = draft(), c = calcDraft();
+  const pieces = it.items.reduce((s, l) => s + l.qty, 0);
+  let h = '<div class="inv-foot">';
+  h += '<div class="if"><span>الأصناف</span><b class="n" id="cartCount">' + arCount(it.items.length, 'صنف واحد', 'صنفين', 'أصناف', 'صنف') + '</b></div>';
+  h += '<div class="if"><span>القطع</span><b class="n">' + pieces + '</b></div>';
+  h += '<div class="if"><span>إجمالي الأصناف</span><b class="n">' + egp(c.sub) + '</b></div>';
+  if (it.type === 'credit' && it.customerId && canTab('customers')) {
+    h += '<div class="if"><span>عليه دلوقتي</span><b class="n">' + egp(custBalance(it.customerId)) + '</b></div>';
+  }
+  if (it.type === 'credit') h += '<div class="if"><span>الباقي على العميل</span><b class="n bad-text">' + egp(c.rem) + '</b></div>';
+  h += '<div class="if grand"><span>المطلوب</span><b class="n">' + egp(c.total) + '</b></div>';
+  return h + '</div>';
+}
+
+function viewInvoice() {
+  const it = draft(), c = calcDraft();
+  let h = '<div class="inv-sheet">';
+  h += invBarHTML();
+  h += '<div class="inv-table-wrap"><table class="entry-table"><thead><tr>' +
+    '<th class="c-name">اسم الصنف</th><th class="c-unit">الوحدة</th><th class="c-qty">الكمية</th>' +
+    '<th class="c-price">السعر</th><th class="c-val">القيمة</th><th class="c-del"></th>' +
+    '</tr></thead><tbody id="cartBox">' + invTableHTML() + '</tbody></table></div>';
+  h += '<div id="totalsBox">' + invTotalsHTML() + '</div>';
+  h += '<div class="inv-actions">' +
+    '<input data-inp="note" value="' + esc(it.note) + '" placeholder="ملاحظات على الفاتورة (اختياري) — مثال: هيرجع يستبدل مقاس">' +
+    '<button class="btn" data-act="printDraft">طباعة</button>' +
+    '<button class="btn primary" id="saveBtn" data-act="saveInvoice">حفظ الفاتورة — ' + egp(c.total) + '</button>' +
+    '<button class="btn sm" data-act="go" data-tab="invoices">كل الفواتير</button>' +
+    '</div>';
+  h += '<div class="inv-pick">' +
+    '<input data-inp="invSearch" value="' + esc(it.search) + '" placeholder="ابحث باسم الصنف أو المقاس...">' +
+    '<div id="pickList" class="pick-list">' + pickListHTML() + '</div></div>';
+  h += '</div>';
   return h;
 }
 
@@ -3924,10 +4014,27 @@ document.addEventListener('input', function (e) {
   const v = el.value;
   if (k === 'invSearch') { draft().search = v; const p = $('#pickList'); if (p) p.innerHTML = pickListHTML(); }
   else if (k === 'pay') { draft().pay = v; }
-  else if (k === 'disc') { draft().discount = v; const t = $('#totalsBox'); if (t) t.innerHTML = totalsHTML(); updateSaveBtn(); }
-  else if (k === 'paid') { draft().paid = v; const t = $('#totalsBox'); if (t) t.innerHTML = totalsHTML(); updateSaveBtn(); }
+  else if (k === 'disc') { draft().discount = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
+  else if (k === 'paid') { draft().paid = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
   else if (k === 'note') { draft().note = v; }
   else if (k === 'invDate') { draft().date = v; }
+  else if (k === 'lineQty') {
+    /* الكمية بتتكتب في الجدول — بنمنع أكتر من المتاح في المخزون */
+    if (v === '') return;
+    const pid = el.getAttribute('data-id');
+    const l = draft().items.filter(x => x.pid === pid)[0];
+    if (!l) return;
+    const p = findProd(pid);
+    let q = parseInt(v, 10);
+    if (!isFinite(q) || q < 1) q = 1;
+    if (p && q > p.qty) { q = p.qty; toast('المتاح من ' + p.name + ' هو ' + p.qty + ' بس', 'bad'); }
+    l.qty = q;
+    el.value = q;
+    const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML();
+    const lt = document.querySelector('[data-lt="' + pid + '"]'); if (lt) lt.textContent = money(l.price * l.qty);
+    const s2 = $('#saveBtn'); if (s2) s2.textContent = 'حفظ الفاتورة — ' + egp(calcDraft().total);
+    const pb = $('#paidBox'); if (pb) pb.textContent = egp(calcDraft().paid);
+  }
   else if (k === 'linePrice') {
     const pid = el.getAttribute('data-id');
     const l = draft().items.filter(x => x.pid === pid)[0];
@@ -3936,9 +4043,10 @@ document.addEventListener('input', function (e) {
          مفيش سعر بالسالب. */
       const pv = P(v) || 0;
       l.price = pv < 0 ? 0 : pv;
-      const t = $('#totalsBox'); if (t) t.innerHTML = totalsHTML();
+      const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML();
       const lt = document.querySelector('[data-lt="' + pid + '"]');
       if (lt) lt.textContent = money(l.price * l.qty);
+      const pb2 = $('#paidBox'); if (pb2) pb2.textContent = egp(calcDraft().paid);
       updateSaveBtn();
     }
   }
