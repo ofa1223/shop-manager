@@ -396,7 +396,8 @@ input[type=date],input[type=month]{min-height:44px}
 
 /* ===== ريسيت 80 مم: الأساس المشترك للتلات أشكال ===== */
 @media print{
-  html.p80 body{background:#fff; width:80mm}
+  html.p80 body{background:#fff; width:80mm; margin:0; padding:0; min-height:0; height:auto; margin-right:auto; margin-left:0}
+  html.p80{height:auto; min-height:0}
   html.p80 #printArea{padding:0; width:80mm}
   /* الورقة الحرة على الطابعة: من غير ظل ولا خلفية، 76 مم في نص 80 مم */
   html.p80 .free-stage{background:#fff; border:0; padding:0; display:block; max-height:none; overflow:visible}
@@ -2193,36 +2194,63 @@ function printReceipt(id) {
   if (!i) return;
   printObj(i, false);
 }
+/* قواعد الطباعة الخاصة بالريسيت (اللي جوه @media print وكلها بتبدأ بـ html.p80).
+   بنجيبها من نفس الـ CSS عشان نقيس طول الورقة بالمليمتر بنفس مقاسات الطباعة
+   قبل ما نفتح نافذة الطباعة — مش بنخمّن. */
+function printCssText() {
+  let out = '';
+  for (let i = 0; i < document.styleSheets.length; i++) {
+    let rules = null;
+    try { rules = document.styleSheets[i].cssRules; } catch (e) { rules = null; }
+    if (!rules) continue;
+    for (let j = 0; j < rules.length; j++) {
+      const r = rules[j];
+      const med = (r.conditionText || (r.media && r.media.mediaText) || '');
+      if (!/print/.test(med)) continue;
+      if (String(r.cssText || '').indexOf('html.p80') < 0) continue;
+      const inner = r.cssRules || [];
+      for (let k = 0; k < inner.length; k++) out += inner[k].cssText + '\n';
+    }
+  }
+  return out;
+}
+
+/* طول الورقة بالمليمتر: بنقيس منطقة الطباعة بعد ما نلبسها قواعد الطباعة.
+   أقل طول 60 مم وأكتر طول 400 مم — عشان أي غلط في البيانات مياكلش رول ورق. */
+function sheetHeightMm(pa) {
+  const w = pa.getBoundingClientRect().width;
+  const ppm = w > 0 ? w / 80 : 3.7795;
+  const h = pa.getBoundingClientRect().height / ppm;
+  return Math.max(60, Math.min(400, Math.ceil(h + 3)));
+}
+
 function printObj(i, isDraft) {
   const fr = FREE();
-  if (fr) {
-    /* التصميم الحر: بنحط الورقة، نظبط مكان صندوق الإجمالي على آخر الجدول،
-       ونقيس طول المحتوى ونطوّل الورقة لو محتاجة — كله قبل ما نطبع. */
-    $('#printArea').innerHTML = freeSheetHTML(i, false);
-    setPageSize('@page{size:80mm auto; margin:0}');
-    document.documentElement.classList.add('p80');
-    const pa = $('#printArea');
-    const oldCss = pa.getAttribute('style') || '';
-    pa.setAttribute('style', 'display:block;position:fixed;left:-10000px;top:0;width:80mm');
-    freeLayout(pa);
-    pa.setAttribute('style', oldCss);
-  } else {
-    $('#printArea').innerHTML = receiptHTML(i);
-    const pa0 = $('#printArea');
-    const oldCss0 = pa0.getAttribute('style') || '';
-    pa0.setAttribute('style', 'display:block;position:fixed;left:-10000px;top:0;width:80mm');
-    fitExtras(pa0);
-    pa0.setAttribute('style', oldCss0);
-    setPageSize('@page{size:80mm auto; margin:0}');
-    document.documentElement.classList.add('p80');
-  }
-  if (isDraft) {
-    const pa = $('#printArea');
-    if (pa) pa.insertAdjacentHTML('beforeend', '<div class="draft-mark">مسودة — لم تُحفظ</div>');
-  }
+  const pa = $('#printArea');
+  pa.innerHTML = fr ? freeSheetHTML(i, false) : receiptHTML(i);
+  if (isDraft) pa.insertAdjacentHTML('beforeend', '<div class="draft-mark">مسودة — لم تُحفظ</div>');
+  /* نلبس قواعد الطباعة، نظبط التصميم الحر لو شغال، ونقيس — كله من غير ما يبان للمستخدم */
+  const mSt = document.createElement('style');
+  mSt.id = 'measureCss';
+  mSt.textContent = printCssText();
+  document.head.appendChild(mSt);
+  document.documentElement.classList.add('p80');
+  const oldCss = pa.getAttribute('style') || '';
+  pa.setAttribute('style', 'display:block;position:fixed;left:-10000px;top:0;width:80mm');
+  if (fr) freeLayout(pa); else fitExtras(pa);
+  const hMm = sheetHeightMm(pa);
+  pa.setAttribute('style', oldCss);
+  mSt.remove();
+  /* مقاس الورقة: 80 مم عرض × طول الفاتورة بالظبط.
+     «auto» في @page مش مدعومة في كروم، وكروم كان بيرجع لمقاس A4 —
+     فالورقة كانت بتيجي بعرض 210 مم والفاتورة تروح على جنب الطابعة. */
+  setPageSize('@page{size:80mm ' + hMm + 'mm; margin:0}');
   const old = document.title;
   document.title = 'فاتورة ' + i.num;
-  setTimeout(() => { try { window.print(); } catch (e) { } setTimeout(() => { document.title = old; }, 1000); }, 60);
+  setTimeout(() => {
+    try { window.print(); } catch (e) { }
+    setTimeout(() => { document.title = old; }, 1000);
+  }, 60);
 }
 
 /* الموزّع: الافتراضي ريسيت، ولو طلب A4 بنروح للتصميم القديم. */
