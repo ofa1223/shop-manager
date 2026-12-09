@@ -1122,7 +1122,9 @@ const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout'
   /* تسجيل دفعة على حساب عميل وطبع إيصالها — مسموح للبائع */
   'payNew', 'paySave', 'recvNew', 'recvPick', 'openCust',
   /* كاش بداية الدرج: البائع كمان بيكتبه أول اليوم */
-  'dayStartSave'];
+  'dayStartSave',
+  /* الجرد وتصدير التقارير — البائع بيعدّ ويصدّر */
+  'stSave', 'stSaveOnly', 'stClear', 'stOpen', 'stGo', 'exportCSV'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
   return SELLER_ACTS.indexOf(act) >= 0;
@@ -1137,7 +1139,9 @@ const WRITE_ACTS = ['delInv', 'closeSave', 'prodDel', 'custNew', 'custEdit', 'cu
   'saveShop', 'setReceiptStyle', 'design', 'setDsn', 'designSave', 'dsnMode',
   'freeAdd', 'freeAlign', 'freeDup', 'freeDel', 'freeSave', 'freeReset', 'setPass',
   'restoreText', 'restoreApply', 'clearDemo', 'clearDemoGo', 'clearAll',
-  'dayStartSave', 'dayStartEdit', 'dayStartLater'];
+  'dayStartSave', 'dayStartEdit', 'dayStartLater',
+  /* الجرد بيغيّر كميات المخزون — المحاسب بيشوف بس */
+  'stSave', 'stSaveOnly', 'stClear', 'empDedNew', 'empDedSave', 'empDedDel'];
 function writeOK(act) {
   if (myRole() !== 'accountant') return true;
   return WRITE_ACTS.indexOf(act) < 0;
@@ -1185,6 +1189,10 @@ function fixDB(d) {
   if (!Array.isArray(out.empLeave)) out.empLeave = [];
   if (!Array.isArray(out.empAdv)) out.empAdv = [];
   if (!Array.isArray(out.empPay)) out.empPay = [];
+  /* الجردات: كل جرد فيه سطور العدّ والفرق ومين عمله */
+  if (!Array.isArray(out.stocktakes)) out.stocktakes = [];
+  /* خصومات الموظفين: خصم بمبلغ وسببه وتاريخه، بيتخصم من المستحق زي السلفة */
+  if (!Array.isArray(out.empDed)) out.empDed = [];
   if (!out.users || typeof out.users !== 'object') out.users = { admin: '123', accountant: '123', seller: '123' };
   if (!out.shop.design || typeof out.shop.design !== 'object') out.shop.design = {};
   migrateVariants(out);
@@ -3007,7 +3015,9 @@ function viewStock() {
     <button class="${state.stockTab === 'items' ? 'on' : ''}" data-act="setStockTab" data-tab="items">الأصناف</button>
     <button class="${state.stockTab === 'low' ? 'on' : ''}" data-act="setStockTab" data-tab="low">قربت تخلص (${lowN})</button>
     <button class="${state.stockTab === 'out' ? 'on' : ''}" data-act="setStockTab" data-tab="out">خلصت (${outN})</button>
-    <button class="${state.stockTab === 'sup' ? 'on' : ''}" data-act="setStockTab" data-tab="sup">الموردين</button></div>`;
+    <button class="${state.stockTab === 'sup' ? 'on' : ''}" data-act="setStockTab" data-tab="sup">الموردين</button>
+    <button class="${state.stockTab === 'count' ? 'on' : ''}" data-act="setStockTab" data-tab="count">الجرد</button></div>`;
+  if (state.stockTab === 'count') return seg + viewStocktake();
   if (state.stockTab === 'sup') return seg + viewSuppliers();
   if (state.stockTab === 'low' || state.stockTab === 'out') return seg + viewStockAlerts(state.stockTab);
   const q = norm(state.stockQ);
@@ -3988,6 +3998,163 @@ function dayList(from, to) {
   while (d <= end && guard < 400) { out.push(ymd(d)); d.setDate(d.getDate() + 1); guard++; }
   return out;
 }
+/* ────────────────────────────────────────────────────────────────────
+   القسم: الجرد وتقرير الأصناف وتصدير التقارير
+   إيه اللي بيحصل هنا:
+   ١) الجرد: بتعدّ اللي على الرف فعلاً لكل لون/مقاس، البرنامج بيقارنه بالسيستم،
+      بيسجل الفرق ومين عمله وامتى، ولو طلبت بيظبط المخزون على العدّ الفعلي.
+   ٢) تقرير الأصناف: الأكثر مبيعًا والأصناف الراكدة (بضاعة واقفة بفلوسها).
+   ٣) تصدير التقارير: ملف CSV بيفتح على Excel فيه كل أرقام الفترة.
+   الدوال: stItems ، stStart ، stSet ، stSave ، viewStocktake ، stOpen ، slowMovers ، exportCSV
+   ────────────────────────────────────────────────────────────────── */
+/* كل لون/مقاس مع اسم الصنف اللي تابع له */
+function stItems() {
+  const out = [];
+  db.products.forEach(p => (p.variants || []).forEach(v => out.push({ p: p, v: v })));
+  return out;
+}
+function stStart() { state.stCount = {}; state.tab = 'stock'; state.stockTab = 'count'; render(); }
+function stSet(vid, val) { if (!state.stCount) state.stCount = {}; state.stCount[vid] = val; }
+/* تحديث سطر «الفرق» على طول من غير إعادة رسم الشاشة — عشان المؤشر ميطيرش من الخانة */
+function stLive(el) {
+  const vid = el.getAttribute('data-id');
+  const box = document.getElementById('stD_' + vid);
+  if (!box) return;
+  const sys = parseInt(box.getAttribute('data-sys'), 10) || 0;
+  const raw = String(el.value || '').trim();
+  if (!raw) { box.innerHTML = 'في السيستم <b class="n">' + sys + '</b>'; return; }
+  const c = Math.max(0, Math.round(Number(raw.replace(/[^\d.-]/g, '')) || 0));
+  const d = c - sys;
+  box.innerHTML = 'في السيستم <b class="n">' + sys + '</b> • الفرق <b class="n ' + (d === 0 ? 'ok-text' : 'bad-text') + '">' + (d > 0 ? '+' : '') + d + '</b>';
+}
+/* حفظ الجرد: بيسجل كل سطر عدّيته، والفرق، ومين عمل الجرد */
+function stSave(applyFix) {
+  const items = stItems();
+  const lines = [];
+  items.forEach(x => {
+    const raw = state.stCount ? state.stCount[x.v.id] : '';
+    if (raw === undefined || raw === null || String(raw).trim() === '') return;
+    const counted = Math.max(0, Math.round(Number(String(raw).replace(/[^\d.-]/g, '')) || 0));
+    const sys = Number(x.v.qty) || 0;
+    lines.push({ pid: x.p.id, vid: x.v.id, name: x.p.name, color: x.v.color || '', size: x.v.size || '', systemQty: sys, countedQty: counted, diff: counted - sys });
+  });
+  if (!lines.length) { toast('اكتب الكميات اللي عدّيتها الأول', 'bad'); return; }
+  const rec = Object.assign({ id: uid(), date: todayISO(), at: nowLocal(), lines: lines, diffs: lines.filter(l => l.diff !== 0).length, note: '' }, actorStamp());
+  if (!Array.isArray(db.stocktakes)) db.stocktakes = [];
+  db.stocktakes.push(rec);
+  if (applyFix) lines.forEach(l => { const v = findProd(l.vid); if (v) v.qty = l.countedQty; });
+  if (!save()) return failSave();
+  state.stCount = {};
+  render();
+  toast(applyFix ? 'اتحفظ الجرد والمخزون اتظبط' : 'اتحفظ الجرد', 'ok');
+}
+function viewStocktake() {
+  const items = stItems();
+  const counts = state.stCount || {};
+  let h = '<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<div style="flex:1;min-width:180px"><b>جرد المخزن</b><div class="mini">عدّ اللي على الرف فعلاً واكتبه — سيب الخانة فاضية لو مش بعدّته</div></div>' +
+    '<button class="btn sm" data-act="stClear">مسح اللي كتبته</button></div></div>';
+  if (!items.length) h += '<div class="card"><div class="hint">مفيش أصناف لسه. ضيف أصناف في تاب «الأصناف» الأول.</div></div>';
+  else {
+    h += '<div class="card"><h3>عدّ الأصناف <span class="sub">' + arCount(items.length, 'لون/مقاس واحد', 'لونين/مقاسين', 'ألوان ومقاسات', 'لون/مقاس') + '</span></h3>' +
+      '<div class="list">' + items.map(x => {
+        const raw = counts[x.v.id];
+        const has = raw !== undefined && String(raw).trim() !== '';
+        const counted = has ? Math.max(0, Math.round(Number(String(raw).replace(/[^\d.-]/g, '')) || 0)) : null;
+        const sys = Number(x.v.qty) || 0;
+        const diff = has ? counted - sys : 0;
+        return '<div class="item"><div class="main"><div class="t">' + esc(x.p.name) + (x.v.color || x.v.size ? ' — ' + esc([x.v.color, x.v.size].filter(Boolean).join(' • ')) : '') + '</div>' +
+          '<div class="s" id="stD_' + x.v.id + '" data-sys="' + sys + '">في السيستم <b class="n">' + sys + '</b>' + (has ? ' • الفرق <b class="n ' + (diff === 0 ? 'ok-text' : 'bad-text') + '">' + (diff > 0 ? '+' : '') + diff + '</b>' : '') + '</div></div>' +
+          '<div class="end"><input inputmode="numeric" placeholder="عدّيت" value="' + (has ? esc(String(raw)) : '') + '" data-inp="stCount" data-id="' + x.v.id + '" style="width:90px;text-align:center"></div></div>';
+      }).join('') + '</div>' +
+      '<div class="btn-row mt8"><button class="btn primary" data-act="stSave">حفظ الجرد وظبط المخزون</button>' +
+      '<button class="btn" data-act="stSaveOnly">حفظ الجرد من غير تعديل المخزون</button></div>' +
+      '<div class="hint" style="margin-top:6px">«ظبط المخزون» بيخلي كمية كل لون/مقاس عدّيته = العدّ الفعلي، وبيتسجل مين عمل الجرد وامتى.</div></div>';
+  }
+  const hist = (db.stocktakes || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+  h += '<div class="card"><h3>الجردات المحفوظة <span class="sub">' + arCount(hist.length, 'جرد واحد', 'جردين', 'جرد', 'جرد') + '</span></h3>' +
+    (hist.length ? '<div class="rows">' + hist.map(r => '<div class="row" data-act="stOpen" data-id="' + r.id + '"><div class="grow"><div class="t">جرد ' + dShort(r.date) + ' — ' + dTime(r.at) + '</div>' +
+      '<div class="s">' + r.lines.length + ' لون/مقاس اتعدّوا • ' + (r.diffs ? '<b class="bad-text">' + r.diffs + ' فرق</b>' : 'مفيش فروق') + ' • ' + actorChip(r) + '</div></div>' +
+      '<div class="end">‹</div></div>').join('') + '</div>' : '<div class="hint">لسه مفيش جرد محفوظ.</div>') + '</div>';
+  return h;
+}
+function stOpen(id) {
+  const r = (db.stocktakes || []).filter(x => x.id === id)[0];
+  if (!r) return;
+  const diffs = r.lines.filter(l => l.diff !== 0);
+  const body = '<div class="hint" style="margin-bottom:8px">' + dShort(r.date) + ' ' + dTime(r.at) + ' • ' + actorChip(r) + ' • ' + r.lines.length + ' سطر</div>' +
+    (diffs.length ? '<div class="list">' + diffs.map(l => '<div class="item"><div class="main"><div class="t">' + esc(l.name) + ' — ' + esc([l.color, l.size].filter(Boolean).join(' • ')) + '</div>' +
+      '<div class="s">في السيستم ' + l.systemQty + ' • العدّ ' + l.countedQty + '</div></div><div class="end"><b class="' + (l.diff > 0 ? 'ok-text' : 'bad-text') + '">' + (l.diff > 0 ? '+' : '') + l.diff + '</b></div></div>').join('') + '</div>'
+      : '<div class="empty">مفيش فروق في الجرد ده</div>');
+  openModal('جرد ' + dShort(r.date), body + '<button class="btn block mt8" data-act="closeModal">قفل</button>');
+}
+/* الأصناف الراكدة: اللي ماباعتش في الفترة ولسه فيها بضاعة */
+function slowMovers(from, to) {
+  const sold = {};
+  db.invoices.forEach(i => { if (!inRange(i.date, from, to)) return; (i.items || []).forEach(l => { sold[l.pid] = (sold[l.pid] || 0) + l.qty; }); });
+  return db.products.map(p => ({ p: p, qty: prodQty(p), sold: sold[p.id] || 0, value: prodQty(p) * (p.buy || 0) }))
+    .filter(x => x.qty > 0 && x.sold === 0).sort((a, b) => b.value - a.value);
+}
+/* تصدير CSV بيفتح على Excel — بادئة BOM عشان العربي يطلع صح */
+function csvCell(v) { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+function exportCSV() {
+  const from = state.repFrom, to = state.repTo;
+  const s = stats(from, to);
+  const rows = [];
+  const line = a => rows.push(a.map(csvCell).join(','));
+  line(['تقرير الفترة', dRangeTxt(from, to)]);
+  line([]);
+  line(['البند', 'المبلغ (ج.م)']);
+  line(['إجمالي المبيعات', (s.sales / 100).toFixed(2)]);
+  line(['تكلفة البضاعة المباعة', (s.cost / 100).toFixed(2)]);
+  line(['الربح الإجمالي', (s.gross / 100).toFixed(2)]);
+  line(['المصروفات', (s.exp / 100).toFixed(2)]);
+  line(['المرتبات المدفوعة', (s.sal / 100).toFixed(2)]);
+  line(['إيرادات تانية', (s.rev / 100).toFixed(2)]);
+  line(['صافي الربح', (s.net / 100).toFixed(2)]);
+  line([]);
+  line(['الفواتير']);
+  line(['رقم', 'التاريخ', 'النوع', 'العميل', 'الإجمالي', 'المدفوع', 'مين عملها']);
+  db.invoices.filter(i => inRange(i.date, from, to)).forEach(i => {
+    const c = i.customerId ? findCust(i.customerId) : null;
+    line([i.num, String(i.date).slice(0, 10), i.type === 'cash' ? 'نقدي' : 'آجل', c ? c.name : 'عميل نقدي', (i.total / 100).toFixed(2), ((i.paid || 0) / 100).toFixed(2), actorTxt(i) || 'مش مسجّل']);
+  });
+  line([]);
+  line(['المصروفات']);
+  line(['النوع', 'التاريخ', 'المبلغ', 'ملاحظات', 'مين عملها']);
+  db.expenses.filter(e => inRange(e.date, from, to)).forEach(e => line([e.cat || '', String(e.date).slice(0, 10), (e.amount / 100).toFixed(2), e.note || '', actorTxt(e) || 'مش مسجّل']));
+  line([]);
+  line(['المرتبات المدفوعة']);
+  line(['الموظف', 'الشهر', 'تاريخ القبض', 'المبلغ']);
+  (db.empPay || []).filter(x => inRange(x.date, from, to)).forEach(x => { const e = empById(x.empId); line([e ? e.name : '', monthLbl(x.month), String(x.date).slice(0, 10), (x.amount / 100).toFixed(2)]); });
+  line([]);
+  line(['المرتجعات']);
+  line(['رقم الفاتورة', 'التاريخ', 'الإجمالي', 'مين عملها']);
+  (db.returns || []).filter(r => inRange(r.date, from, to)).forEach(r => line([r.num, String(r.date).slice(0, 10), (r.total / 100).toFixed(2), actorTxt(r) || 'مش مسجّل']));
+  line([]);
+  line(['دفعات العملاء']);
+  line(['العميل', 'التاريخ', 'الطريقة', 'المبلغ']);
+  db.payments.filter(p => inRange(p.date, from, to)).forEach(p => { const c = findCust(p.customerId); line([c ? c.name : '', String(p.date).slice(0, 10), payName(p.pay), (p.amount / 100).toFixed(2)]); });
+  line([]);
+  line(['الأكثر مبيعًا']);
+  line(['الصنف', 'الكمية', 'الإجمالي', 'الربح']);
+  topProducts(from, to).forEach(t => line([t.name, t.qty, (t.amount / 100).toFixed(2), (t.profit / 100).toFixed(2)]));
+  line([]);
+  line(['أصناف راكدة (فيها مخزون وماباعتش في الفترة)']);
+  line(['الصنف', 'الكمية في المخزون', 'قيمة التكلفة']);
+  slowMovers(from, to).forEach(x => line([x.p.name, x.qty, (x.value / 100).toFixed(2)]));
+  const csv = '\ufeff' + rows.join('\r\n');
+  try {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'reports-' + from + '_' + to + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) { } a.remove(); }, 2000);
+    toast('اتنزل ملف التقرير — بيفتح على Excel', 'ok');
+  } catch (e) { toast('المتصفح مش سامح بالتنزيل', 'bad'); }
+}
+
 function topProducts(from, to) {
   const map = {};
   db.invoices.forEach(i => {
@@ -4130,12 +4297,26 @@ function viewReports() {
       }).join('') + '</div></div>';
   }
 
+  h += '<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<div style="flex:1;min-width:160px"><b>تصدير التقرير</b><div class="mini">ملف بيفتح على Excel — أرقام الفترة كلها</div></div>' +
+    '<button class="btn primary" data-act="exportCSV">تنزيل (Excel)</button></div></div>';
+
   h += '<div class="card"><h3>أكثر الأصناف مبيعًا</h3>';
   if (!top.length) h += '<div class="empty">مفيش مبيعات في الفترة دي</div>';
   else h += '<div class="list">' + top.map(t => `<div class="item">
       <div class="main"><div class="t">${esc(t.name)}</div><div class="s">${t.qty} قطعة • ربح ${money(t.profit)}</div></div>
       <div class="end"><div class="amt n">${money(t.amount)}</div></div></div>`).join('') + '</div>';
   h += '</div>';
+
+  /* الأصناف الراكدة: بضاعة في المخزن وماباعتش في الفترة — فلوس واقفة */
+  const slow = slowMovers(from, to);
+  const slowVal = slow.reduce((a, x) => a + x.value, 0);
+  h += '<div class="card"><h3>أصناف راكدة <span class="sub">' + (slow.length ? slow.length + ' صنف • ' + egp(slowVal) + ' فلوس واقفة' : '') + '</h3>';
+  if (!slow.length) h += '<div class="empty">كل الأصناف اللي عندك اتباعت في الفترة دي</div>';
+  else h += '<div class="list">' + slow.slice(0, 12).map(x => '<div class="item tap" data-act="prodEdit" data-id="' + x.p.id + '">' +
+      '<div class="main"><div class="t">' + esc(x.p.name) + '</div><div class="s">' + x.qty + ' قطعة في المخزن • ماباعتش ولا مرة</div></div>' +
+      '<div class="end"><div class="amt n">' + egp(x.value) + '</div></div></div>').join('') + '</div>';
+  h += '<div class="hint" style="margin-top:6px">قيمة التكلفة = الكمية اللي في المخزن × سعر الشراء.</div></div>';
 
   /* معادلة صافي الربح بالسطور — عشان المرتبات تبان كخصم في التقرير نفسه */
   h += '<div class="card"><h3>إزاي طلع صافي الربح</h3>' +
@@ -4485,10 +4666,11 @@ function dayStartCheck() {
    القسم: الموظفين وبيان المرتب
    إيه اللي بيحصل هنا: كل موظف ليه مرتب شهري، وبننسجل إجازاته (مدفوعة أو بدون أجر)
    وسلفه والمرتب اللي قبضه. آخر الشهر البرنامج بيحسب المستحق:
-   المرتب − خصم أيام الإجازة اللي من غير أجر − السلف − اللي اتدفع له.
+   المرتب − خصم أيام الإجازة اللي من غير أجر − الخصومات − السلف − اللي اتدفع له.
    الشاشة دي لمدير النظام بس، والبائع والمحاسب مش بيشوفوها خالص.
    الدوال: viewStaff ، viewEmpDetail ، empCalc ، empLeaveDays ، empAdvSum ، empPaidSum ،
-           empModal ، empSave ، empLeaveModal ، empLeaveSave ، empAdvModal ، empAdvSave ، empPayModal ، empPaySave
+           empModal ، empSave ، empLeaveModal ، empLeaveSave ، empAdvModal ، empAdvSave ،
+           empDedModal ، empDedSave ، empDedDel ، empPayModal ، empPaySave
    ────────────────────────────────────────────────────────────────── */
 function empById(id) { return (db.employees || []).filter(e => e.id === id)[0] || null; }
 /* الشهر اللي بنشتغل عليه: الشهر الحالي إلا لو اختار شهر تاني */
@@ -4509,10 +4691,14 @@ function empLeaveDays(id, month, paidOnly) {
 function empAdvSum(id, month) {
   return (db.empAdv || []).filter(a => a.empId === id && (!month || String(a.date).slice(0, 7) === month)).reduce((s, a) => s + (a.amount || 0), 0);
 }
+/* خصومات الموظف: كل خصم بمبلغه وسببه — بتتخصم من المستحق زي السلفة */
+function empDedSum(id, month) {
+  return (db.empDed || []).filter(d => d.empId === id && (!month || String(d.date).slice(0, 7) === month)).reduce((s, d) => s + (d.amount || 0), 0);
+}
 function empPaidSum(id, month) {
   return (db.empPay || []).filter(p => p.empId === id && (!month || p.month === month)).reduce((s, p) => s + (p.amount || 0), 0);
 }
-/* حساب المرتب: المرتب − خصم أيام بدون أجر − السلف − اللي اتدفع */
+/* حساب المرتب: المرتب − خصم أيام بدون أجر − الخصومات − السلف − اللي اتدفع */
 /* إجمالي المرتبات اللي اتدفعت في فترة — بتتحسب مصروف على تاريخ القبض */
 function salariesIn(from, to) {
   return (db.empPay || []).filter(x => inRange(x.date, from, to)).reduce((s, x) => s + (x.amount || 0), 0);
@@ -4524,8 +4710,9 @@ function empCalc(id, month) {
   const unpaidDays = empLeaveDays(id, month);
   const ded = Math.round(dayRate * unpaidDays);
   const adv = empAdvSum(id, month);
+  const md = empDedSum(id, month);
   const paid = empPaidSum(id, month);
-  return { salary, dayRate, unpaidDays, paidDays: empLeaveDays(id, month, true), ded, adv, paid, due: salary - ded - adv - paid };
+  return { salary, dayRate, unpaidDays, paidDays: empLeaveDays(id, month, true), ded, adv, md, paid, due: salary - ded - md - adv - paid };
 }
 function viewStaff() {
   const m = empMonth();
@@ -4562,6 +4749,7 @@ function viewEmpDetail() {
   const c = empCalc(e.id, m);
   const leaves = (db.empLeave || []).filter(l => l.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const advs = (db.empAdv || []).filter(a => a.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const deds = (db.empDed || []).filter(d => d.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const pays = (db.empPay || []).filter(x => x.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   let h = '<div class="page-head"><div><h2>' + esc(e.name) + '</h2><div class="sub">' + (e.phone ? esc(e.phone) + ' • ' : '') + 'مرتب شهري ' + egp(e.salary || 0) + '</div></div>' +
     '<div class="row" style="gap:8px"><button class="btn sm" data-act="staffEdit" data-id="' + e.id + '">تعديل البيانات</button>' +
@@ -4575,12 +4763,14 @@ function viewEmpDetail() {
     closeKV('قيمة اليوم', money(c.dayRate) + ' <span class="mini">(المرتب ÷ 30)</span>') +
     closeKV('إجازات مدفوعة', c.paidDays + ' يوم') +
     closeKV('إجازات بدون أجر', c.unpaidDays + ' يوم <span class="mini">خصم ' + money(c.ded) + '</span>') +
+    closeKV('خصومات الشهر', money(c.md)) +
     closeKV('سلف الشهر', money(c.adv)) +
     closeKV('اتدفع له', money(c.paid)) +
     closeKV('المستحق', '<b>' + money(c.due) + '</b>', 'font-weight:800;color:' + (c.due > 0 ? '#8a5a00' : '#1b7f4b')) +
     '<div class="btn-row mt8"><button class="btn primary" data-act="empPayNew" data-id="' + e.id + '">قبض المرتب</button>' +
     '<button class="btn" data-act="empLeaveNew" data-id="' + e.id + '">+ إجازة</button>' +
-    '<button class="btn" data-act="empAdvNew" data-id="' + e.id + '">+ سلفة</button></div></div>';
+    '<button class="btn" data-act="empAdvNew" data-id="' + e.id + '">+ سلفة</button>' +
+    '<button class="btn" data-act="empDedNew" data-id="' + e.id + '">+ خصم</button></div></div>';
   h += '<div class="card"><h3>الإجازات <span class="sub">' + arCount(leaves.length, 'إجازة واحدة', 'إجازتين', 'إجازات', 'إجازة') + '</span></h3>' +
     (leaves.length ? '<div class="rows">' + leaves.map(l => '<div class="row"><div class="grow"><div class="t">' + dShort(l.date) + ' • ' + (Number(l.days) || 0) + ' يوم ' +
       (l.paid ? '<span class="pill">مدفوعة</span>' : '<span class="pill">بدون أجر</span>') + '</div><div class="s">' + (l.note ? esc(l.note) + ' • ' : '') + actorChip(l) + '</div></div></div>').join('') + '</div>'
@@ -4588,6 +4778,12 @@ function viewEmpDetail() {
   h += '<div class="card"><h3>السلف <span class="sub">إجمالي ' + money(empAdvSum(e.id)) + '</span></h3>' +
     (advs.length ? '<div class="rows">' + advs.map(a => '<div class="row"><div class="grow"><div class="t">' + dShort(a.date) + ' • ' + money(a.amount) + '</div><div class="s">' + (a.note ? esc(a.note) + ' • ' : '') + actorChip(a) + '</div></div></div>').join('') + '</div>'
       : '<div class="hint">مفيش سلف مسجلة.</div>') + '</div>';
+  /* الخصومات: مبلغ + سبب + تاريخ، وبتتخصم من المستحق زي السلفة */
+  h += '<div class="card"><h3>الخصومات <span class="sub">إجمالي ' + money(empDedSum(e.id)) + '</span></h3>' +
+    (deds.length ? '<div class="rows">' + deds.map(d => '<div class="row"><div class="grow"><div class="t">' + dShort(d.date) + ' • ' + money(d.amount) + '</div>' +
+      '<div class="s">' + (d.note ? esc(d.note) + ' • ' : '') + actorChip(d) + '</div></div>' +
+      '<div class="end"><button class="btn sm danger" data-act="empDedDel" data-id="' + d.id + '">مسح</button></div></div>').join('') + '</div>'
+      : '<div class="hint">مفيش خصومات مسجلة.</div>') + '</div>';
   h += '<div class="card"><h3>المرتبات اللي قبضها <span class="sub">إجمالي ' + money(empPaidSum(e.id)) + '</span></h3>' +
     (pays.length ? '<div class="rows">' + pays.map(x => '<div class="row"><div class="grow"><div class="t">' + monthLbl(x.month) + ' • ' + money(x.amount) + '</div><div class="s">اتقبض ' + dShort(x.date) + (x.note ? ' • ' + esc(x.note) : '') + ' • ' + actorChip(x) + '</div></div></div>').join('') + '</div>'
       : '<div class="hint">مفيش مرتبات مسجلة.</div>') + '</div>';
@@ -4661,12 +4857,39 @@ function empAdvSave(id) {
   if (!save()) return failSave();
   closeModal(); render(); toast('اتسجلت السلفة');
 }
+/* خصم على الموظف: المبلغ والسبب والتاريخ — نفس شكل السلفة */
+function empDedModal(id) {
+  openModal('إضافة خصم',
+    '<div class="field"><label>المبلغ (ج.م) *</label><input id="dedAmt" inputmode="decimal" placeholder="0"></div>' +
+    '<div class="field"><label>سبب الخصم *</label><input id="dedNote" placeholder="مثال: تأخير / تلف بضاعة"></div>' +
+    '<div class="field"><label>التاريخ</label><input id="dedDate" type="date" value="' + todayISO() + '"></div>' +
+    '<button class="btn primary block lg" data-act="empDedSave" data-id="' + id + '">حفظ الخصم</button>');
+  setTimeout(() => { const el = $('#dedAmt'); if (el) el.focus(); }, 80);
+}
+function empDedSave(id) {
+  const amt = P($('#dedAmt').value);
+  const note = ($('#dedNote').value || '').trim();
+  if (amt <= 0) { toast('اكتب مبلغ الخصم', 'bad'); return; }
+  if (!note) { toast('اكتب سبب الخصم', 'bad'); return; }
+  if (!Array.isArray(db.empDed)) db.empDed = [];
+  db.empDed.push(Object.assign({ id: uid(), empId: id, date: $('#dedDate').value || todayISO(), amount: amt, note: note }, actorStamp()));
+  if (!save()) return failSave();
+  closeModal(); render(); toast('اتسجل الخصم');
+}
+function empDedDel(did) {
+  confirmBox('هتمسح الخصم ده؟', 'امسح', true).then(ok2 => {
+    if (!ok2) return;
+    db.empDed = (db.empDed || []).filter(d => d.id !== did);
+    if (!save()) return failSave();
+    render(); toast('تم المسح');
+  });
+}
 /* قبض المرتب */
 function empPayModal(id) {
   const m = empMonth();
   const c = empCalc(id, m);
   openModal('قبض مرتب ' + monthLbl(m),
-    '<div class="hint" style="margin-bottom:10px">المستحق له الشهر ده: <b>' + egp(Math.max(0, c.due)) + '</b><br>المرتب ' + money(c.salary) + ' − خصم إجازة ' + money(c.ded) + ' − سلف ' + money(c.adv) + ' − اتدفع ' + money(c.paid) + '</div>' +
+    '<div class="hint" style="margin-bottom:10px">المستحق له الشهر ده: <b>' + egp(Math.max(0, c.due)) + '</b><br>المرتب ' + money(c.salary) + ' − خصم إجازة ' + money(c.ded) + ' − خصومات ' + money(c.md) + ' − سلف ' + money(c.adv) + ' − اتدفع ' + money(c.paid) + '</div>' +
     '<div class="field"><label>المبلغ اللي بيتقبض (ج.م) *</label><input id="epAmt" inputmode="decimal" value="' + money(Math.max(0, c.due)) + '"></div>' +
     '<div class="field"><label>التاريخ</label><input id="epDate" type="date" value="' + todayISO() + '"></div>' +
     '<div class="field"><label>ملاحظات</label><input id="epNote" placeholder="اختياري"></div>' +
@@ -5654,6 +5877,9 @@ document.addEventListener('click', function (e) {
     case 'empLeaveSave': empLeaveSave(id); break;
     case 'empAdvNew': empAdvModal(id); break;
     case 'empAdvSave': empAdvSave(id); break;
+    case 'empDedNew': empDedModal(id); break;
+    case 'empDedSave': empDedSave(id); break;
+    case 'empDedDel': empDedDel(id); break;
     case 'empPayNew': empPayModal(id); break;
     case 'empPaySave': empPaySave(id); break;
     case 'empMonthPrev': empMonthShift(-1); break;
@@ -5662,6 +5888,12 @@ document.addEventListener('click', function (e) {
     case 'preset': presetRange(el.getAttribute('data-p')); render(); break;
     case 'drill': drillModal(el.getAttribute('data-kind')); break;
     case 'setStockTab': state.stockTab = tabA; render(); break;
+    case 'stGo': stStart(); window.scrollTo(0, 0); break;
+    case 'stSave': stSave(true); break;
+    case 'stSaveOnly': stSave(false); break;
+    case 'stClear': state.stCount = {}; render(); break;
+    case 'stOpen': stOpen(id); break;
+    case 'exportCSV': exportCSV(); break;
     case 'supNew': supModal(''); break;
     case 'supEdit': supModal(id); break;
     case 'supSave': supSave(id); break;
@@ -5746,6 +5978,7 @@ document.addEventListener('input', function (e) {
   const v = el.value;
   if (k === 'prodSearch') { PRODQ = v; const p = $('#prodPickList'); if (p) p.innerHTML = pickListHTML(); }
   else if (k === 'custSearch') { CUSTQ = v; const p = $('#custPickList'); if (p) p.innerHTML = custPickHTML(); }
+  else if (k === 'stCount') { stSet(el.getAttribute('data-id'), v); stLive(el); }
   else if (k === 'pay') { draft().pay = v; }
   else if (k === 'paid') { draft().paid = v; const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML(); updateSaveBtn(); }
   else if (k === 'note') { draft().note = v; }
