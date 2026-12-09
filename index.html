@@ -327,7 +327,7 @@ input[type=date],input[type=month]{min-height:44px}
   .inv-table th,.inv-table td{padding:8px 4px}
 }
 @media print{
-  body{background:#fff; padding:0}
+  body, body.auth{background:#fff!important; padding:0; color:#000}
   .topbar,#tabs,#toastRoot,#modalRoot,#app,.noprint{display:none!important}
   .wrap{max-width:none; padding:0}
   #printArea{display:block; padding:0}
@@ -367,15 +367,15 @@ input[type=date],input[type=month]{min-height:44px}
   .print-sheet{padding:12mm 12mm 10mm; font-size:13px; color:#111}
   .print-sheet .ps-top{display:flex; justify-content:space-between; align-items:flex-start; gap:24px}
   .print-sheet .ps-brand{display:flex; align-items:center; gap:10px}
-  .print-sheet .print-logo{width:52px; height:52px; border-radius:50%; object-fit:cover; display:block}
+  .print-sheet .print-logo{width:112px; height:112px; border-radius:50%; object-fit:cover; display:block}
   .print-sheet .ps-brand h1{font-size:18px; font-weight:800; margin:0; line-height:1.2}
   .print-sheet .print-en{font-size:9.5px; letter-spacing:.22em; color:#444; font-weight:800; margin-top:2px}
   .print-sheet .ps-title{text-align:left}
   .print-sheet .ps-kicker{font-size:11px; letter-spacing:.3em; color:#444; font-weight:800}
   .print-sheet .ps-num{font-size:26px; font-weight:800; line-height:1.15; margin-top:2px}
   .print-sheet .ps-meta{display:flex; gap:34px; margin-top:26px; padding-bottom:18px; border-bottom:1.5px solid #666}
-  .print-sheet .ps-meta .k{font-size:10px; letter-spacing:.08em; color:#444; font-weight:800; margin-bottom:3px}
-  .print-sheet .ps-meta b{font-size:13px; font-weight:700}
+  .print-sheet .ps-meta .k{font-size:11px; letter-spacing:.06em; color:#444; font-weight:800; margin-bottom:3px}
+  .print-sheet .ps-meta b{font-size:15px; font-weight:800}
   .print-sheet table.inv-table{margin-top:20px; border-collapse:collapse; width:100%}
   .print-sheet .inv-table th{border:0; border-bottom:1.5px solid #000; background:none; color:#333; font-size:10.5px; letter-spacing:.06em; padding:0 6px 9px; font-weight:800}
   .print-sheet .inv-table td{border:0; border-bottom:1px solid #555; padding:13px 6px; font-size:13px; font-weight:600; vertical-align:top}
@@ -516,11 +516,11 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
     color:#000; background:#fff; font-size:10.5px; line-height:1.45
   }
   html.p80 .receipt .r-head{text-align:center; margin-bottom:1.5mm}
-  html.p80 .receipt .r-logo{width:13mm; height:13mm; border-radius:50%; object-fit:cover; display:block; margin:0 auto 1mm; filter:grayscale(1)}
+  html.p80 .receipt .r-logo{width:24mm; height:24mm; border-radius:50%; object-fit:cover; display:block; margin:0 auto 1mm; filter:grayscale(1)}
   html.p80 .receipt .r-shop{font-size:14px; font-weight:800; line-height:1.2}
   html.p80 .receipt .r-en{font-size:7px; font-weight:700; letter-spacing:.18em}
   html.p80 .receipt .r-line{border-top:1.2px solid #000; margin:1.6mm 0}
-  html.p80 .receipt .r-row{display:flex; justify-content:space-between; align-items:baseline; gap:2mm; font-size:11px; font-weight:600}
+  html.p80 .receipt .r-row{display:flex; justify-content:space-between; align-items:baseline; gap:2mm; font-size:12px; font-weight:600}
   html.p80 .receipt .r-row>b{font-weight:700; text-align:left}
   html.p80 .receipt .r-row.big{font-size:12px; font-weight:800; margin-top:.8mm}
   html.p80 .receipt .r-item{margin:1.6mm 0 0; max-width:100%; min-width:0; overflow:hidden}
@@ -539,7 +539,7 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
 
   /* ===== ب) جريء: اسم المحل تقيل، إجمالي الصنف بارز، والإجمالي في بوكس ===== */
   html.p80 .rc-b .r-shop{font-size:17px; font-weight:900; letter-spacing:-.01em}
-  html.p80 .rc-b .r-logo{width:15mm; height:15mm}
+  html.p80 .rc-b .r-logo{width:27mm; height:27mm}
   html.p80 .rc-b .r-line{border-top:1.6px solid #000}
   html.p80 .rc-b .r-name{font-size:11px; font-weight:800}
   html.p80 .rc-b .r-calc{font-size:10.5px}
@@ -553,7 +553,7 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
   html.p80 .rc-b .r-info{display:grid; grid-template-columns:1fr 1fr; gap:0; border:1.6px solid #000; border-radius:1mm; padding:1.2mm 0; margin:1.4mm 0}
   html.p80 .rc-b .r-info .col{min-width:0; padding:0 2mm}
   html.p80 .rc-b .r-info .col:first-child{border-inline-end:1.2px solid #000}
-  html.p80 .rc-b .r-info .kv{display:grid; grid-template-columns:auto 1fr; gap:1.6mm; align-items:baseline; font-size:9.5px; line-height:1.55; padding:.5mm 0; border:0}
+  html.p80 .rc-b .r-info .kv{display:grid; grid-template-columns:auto 1fr; gap:1.6mm; align-items:baseline; font-size:11.5px; line-height:1.5; padding:.6mm 0; border:0}
   html.p80 .rc-b .r-info .k{font-weight:800; white-space:nowrap}
   html.p80 .rc-b .r-info .v{font-weight:800; text-align:left; min-width:0; overflow-wrap:anywhere}
   html.p80 .rc-b .r-info .v.name{font-weight:700; white-space:normal; word-break:break-word; text-align:right}
@@ -563,8 +563,8 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
   html.p80 .rc-c .r-shop{font-size:12px; font-weight:800; letter-spacing:.14em}
   html.p80 .rc-c .r-en{font-size:6.5px; letter-spacing:.28em}
   html.p80 .rc-c .r-line{border-top:1.2px solid #000; margin:2.4mm 0; opacity:1}
-  html.p80 .rc-c .r-row{font-size:10.5px; font-weight:600; line-height:1.6}
-  html.p80 .rc-c .r-row .k{font-size:9.5px; font-weight:800; letter-spacing:.08em}
+  html.p80 .rc-c .r-row{font-size:11.5px; font-weight:600; line-height:1.55}
+  html.p80 .rc-c .r-row .k{font-size:10.5px; font-weight:800; letter-spacing:.06em}
   html.p80 .rc-c .r-item{margin:2.2mm 0 0}
   html.p80 .rc-c .r-name{font-size:10.5px; font-weight:800}
   html.p80 .rc-c .r-calc{font-size:10px; font-weight:600}
@@ -2766,20 +2766,22 @@ function receiptHTML(i, dIn) {
   const head = (d.logo ? `<img class="r-logo" src="${logoData()}" alt="">` : '') +
     (d.shopName ? `<div class="r-shop">${esc(db.shop.name)}</div>` : '') +
     '<div class="r-en">ELMONA</div>';
+  /* صندوق بيانات الفاتورة في الريسيت: العميل والدفع والتاريخ بس —
+     رقم الفاتورة ونوعها (كاش/آجل) مش بيطبعوا خالص، بيظهروا على الشاشة بس. */
   const box = `<div class="r-info">
       <div class="col">
-        <div class="kv"><span class="k">فاتورة</span><span class="v n">${i.num}</span></div>
-        <div class="kv"><span class="k">نوعها</span><span class="v">${i.type === 'cash' ? 'كاش' : 'آجل'}</span></div>
         ${d.pay ? `<div class="kv"><span class="k">الدفع</span><span class="v">${payName(i.pay)}</span></div>` : ''}
+        ${d.date ? `<div class="kv"><span class="k">التاريخ</span><span class="v n">${dShort(i.date)}</span></div>` : ''}
       </div>
       <div class="col">
-        ${d.date ? `<div class="kv"><span class="k">التاريخ</span><span class="v n">${dShort(i.date)}</span></div>` : ''}
         ${d.customer ? `<div class="kv"><span class="k">العميل</span><span class="v name">${esc(c ? c.name : 'عميل نقدي')}</span></div>` : ''}
       </div>
     </div>`;
-  const rows = `<div class="r-row"><span class="k">فاتورة رقم</span><b class="n">${i.num}</b></div>
-    ${d.date ? `<div class="r-row"><span class="k">التاريخ</span><b class="n">${dShort(i.date)}</b></div>` : ''}
-    ${d.customer ? `<div class="r-row"><span class="k">العميل</span><b>${esc(c ? c.name : 'عميل نقدي')}</b></div>` : ''}`;
+  /* سطور هيدر الريسيت في الشكلين (أ) و(ج): العميل والدفع والتاريخ بس.
+     رقم الفاتورة ونوعها مش بيطبعوا خالص. */
+  const rows = `${d.customer ? `<div class="r-row"><span class="k">العميل</span><b>${esc(c ? c.name : 'عميل نقدي')}</b></div>` : ''}
+    ${d.pay ? `<div class="r-row"><span class="k">الدفع</span><b>${payName(i.pay)}</b></div>` : ''}
+    ${d.date ? `<div class="r-row"><span class="k">التاريخ</span><b class="n">${dShort(i.date)}</b></div>` : ''}`;
   const padB = Math.max(3, extraPad(d));
   return `<div class="print-sheet receipt rc rc-${style} rs-${d.size}" style="padding-bottom:${padB}mm">
     <div class="r-head">${head}</div>
@@ -2794,7 +2796,6 @@ function receiptHTML(i, dIn) {
     <div class="r-row big r-total"><span class="k">الإجمالي</span><b class="n">${money(i.total)} ج.م</b></div>
     <div class="r-row"><span class="k">المدفوع</span><b class="n">${money(paid)}</b></div>
     <div class="r-row"><span class="k">الباقي</span><b class="n">${money(rem)}</b></div>
-    ${(style === 'b' && d.pay) ? '' : (d.pay ? `<div class="r-row"><span class="k">طريقة الدفع</span><b>${payName(i.pay)}</b></div>` : '')}
     ${bal}
     <div class="r-line"></div>
     ${d.thanks ? '<div class="r-foot">شكراً لتعاملكم معنا</div>' : ''}
@@ -2882,7 +2883,7 @@ function printObj(i, isDraft) {
      فالورقة كانت بتيجي بعرض 210 مم والفاتورة تروح على جنب الطابعة. */
   setPageSize('@page{size:80mm ' + hMm + 'mm; margin:0}');
   const old = document.title;
-  document.title = 'فاتورة ' + i.num;
+  document.title = db.shop.name;
   setTimeout(() => {
     try { window.print(); } catch (e) { }
     setTimeout(() => { document.title = old; }, 1000);
@@ -2910,12 +2911,11 @@ function printInvoiceA4(id) {
   $('#printArea').innerHTML = `<div class="print-sheet">
     <div class="ps-top">
       <div class="ps-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div></div></div>
-      <div class="ps-title"><div class="ps-kicker">INVOICE</div><div class="ps-num">فاتورة <span class="n">${i.num}</span></div></div>
+      <div class="ps-title"><div class="ps-kicker">INVOICE</div></div>
     </div>
     <div class="ps-meta">
       <div class="c"><div class="k">التاريخ</div><b class="n">${dShort(i.date)}</b></div>
       <div class="c"><div class="k">العميل</div><b>${esc(c ? c.name : 'عميل نقدي')}</b></div>
-      <div class="c"><div class="k">نوع الدفع</div><b>${i.type === 'cash' ? 'نقدي' : 'آجل'}</b></div>
       <div class="c"><div class="k">طريقة الدفع</div><b>${payName(i.pay)}</b></div>
     </div>
     <table class="inv-table">
@@ -2940,7 +2940,7 @@ function printInvoiceA4(id) {
     <div class="phone-box">${SHOP_PHONES}</div>
   </div>`;
   const old = document.title;
-  document.title = 'فاتورة ' + i.num;
+  document.title = db.shop.name;
   setTimeout(() => { try { window.print(); } catch (e) { } setTimeout(() => { document.title = old; }, 1000); }, 60);
 }
 
