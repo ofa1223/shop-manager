@@ -1041,6 +1041,25 @@ function sessionLoad() {
   try { const x = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (x && x.role) SESSION = x; } catch (e) { SESSION = null; }
 }
 function sessionSave() { try { localStorage.setItem(SKEY, JSON.stringify(SESSION)); } catch (e) { } }
+/* ────────────────────────────────────────────────────────────────────
+   القسم: ساعة فتح المحل
+   إيه اللي بيحصل هنا: أول ما أي مستخدم يدخل البرنامج بنسجل وقت الفتح ومين دخل،
+   فلو أكتر من واحد دخل في نفس اليوم بيبانوا كلهم. ولما التقفيل بيتحفظ بنسجل
+   وقت القفل جوه التقفيل نفسه، وبيظهر على شاشة التقفيل والريسيت.
+   الدوال: sessStart ، openLog ، firstOpen
+   ────────────────────────────────────────────────────────────────── */
+function sessStart() {
+  if (!Array.isArray(db.sessions)) db.sessions = [];
+  const st = actorStamp();
+  db.sessions.push({ id: uid(), date: todayISO(), at: nowLocal(), byRole: st.byRole, byName: st.byName });
+  save();
+}
+/* كل اللي دخلوا في يوم معين بالترتيب */
+function openLog(date) {
+  return (db.sessions || []).filter(x => x.date === date).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+/* أول واحد فتح المحل في اليوم ده */
+function firstOpen(date) { const l = openLog(date); return l.length ? l[0] : null; }
 function logout() { SESSION = null; try { localStorage.removeItem(SKEY); } catch (e) { } render(); }
 /* الأدوار التلاتة وأسماءها اللي بتظهر للمستخدم */
 const ROLES = {
@@ -1081,6 +1100,8 @@ const TAB_ROLES = {
   supplier:  ['admin', 'accountant'],
   purchase:  ['admin', 'accountant'],
   design:    ['admin'],
+  /* الموظفين وبيان المرتب: مدير النظام بس — البائع والمحاسب مش بيشوفوها */
+  staff:     ['admin'],
   settings:  ['admin', 'accountant']
 };
 /* الشاشة دي مسموحة للدور اللي فاتح دلوقتي؟ */
@@ -1154,6 +1175,13 @@ function fixDB(d) {
   if (!out.shop.nextPayNum) out.shop.nextPayNum = (out.payments || []).length + 1;
   if (!Array.isArray(out.returns)) out.returns = [];
   if (!Array.isArray(out.closes)) out.closes = [];
+  /* سجل فتح المحل: كل مرة حد يدخل البرنامج بيتسجل وقتها ومين دخل */
+  if (!Array.isArray(out.sessions)) out.sessions = [];
+  /* الموظفين: كل موظف له مرتب شهري، وبننسجل إجازاته وسلفه والمرتب اللي قبضه */
+  if (!Array.isArray(out.employees)) out.employees = [];
+  if (!Array.isArray(out.empLeave)) out.empLeave = [];
+  if (!Array.isArray(out.empAdv)) out.empAdv = [];
+  if (!Array.isArray(out.empPay)) out.empPay = [];
   if (!out.users || typeof out.users !== 'object') out.users = { admin: '123', accountant: '123', seller: '123' };
   if (!out.shop.design || typeof out.shop.design !== 'object') out.shop.design = {};
   migrateVariants(out);
@@ -1468,7 +1496,8 @@ const TABS = [
   { id: 'customers', label: 'العملاء', icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.2 5.6a3 3 0 0 1 0 5.6M18.6 20a6 6 0 0 0-2.3-4.6"/>' },
   { id: 'expenses', label: 'الحسابات', icon: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>' },
   { id: 'reports', label: 'التقارير', icon: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>' },
-  { id: 'close', label: 'تقفيل اليوم', icon: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>' }
+  { id: 'close', label: 'تقفيل اليوم', icon: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>' },
+  { id: 'staff', label: 'الموظفين', icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.5 11.5h4M19.5 9.5v4"/>' }
 ];
 
 const state = { viewInvId: null, closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
@@ -1523,6 +1552,7 @@ function render() {
   else if (state.tab === 'expenses') html = viewExpenses();
   else if (state.tab === 'reports') html = viewReports();
   else if (state.tab === 'close') html = viewClose();
+  else if (state.tab === 'staff') html = state.empId ? viewEmpDetail() : viewStaff();
   else if (state.tab === 'invoices') html = viewInvoices();
   else if (state.tab === 'receipts') html = viewReceipts();
   else if (state.tab === 'vouchers') html = viewVouchers();
@@ -1590,6 +1620,8 @@ function doLogin() {
   if (String(pass) !== userPass(role)) { toast('الباسورد غلط', 'bad'); return; }
   SESSION = { role: role, at: new Date().toISOString() };
   sessionSave();
+  /* بنسجل ساعة فتح المحل ومين فتح */
+  sessStart();
   state.tab = 'home';
   render();
   toast('أهلاً ' + ROLES[role].name);
@@ -4310,6 +4342,203 @@ function dayStartCheck() {
   dayStartModal(false);
 }
 
+/* ────────────────────────────────────────────────────────────────────
+   القسم: الموظفين وبيان المرتب
+   إيه اللي بيحصل هنا: كل موظف ليه مرتب شهري، وبننسجل إجازاته (مدفوعة أو بدون أجر)
+   وسلفه والمرتب اللي قبضه. آخر الشهر البرنامج بيحسب المستحق:
+   المرتب − خصم أيام الإجازة اللي من غير أجر − السلف − اللي اتدفع له.
+   الشاشة دي لمدير النظام بس، والبائع والمحاسب مش بيشوفوها خالص.
+   الدوال: viewStaff ، viewEmpDetail ، empCalc ، empLeaveDays ، empAdvSum ، empPaidSum ،
+           empModal ، empSave ، empLeaveModal ، empLeaveSave ، empAdvModal ، empAdvSave ، empPayModal ، empPaySave
+   ────────────────────────────────────────────────────────────────── */
+function empById(id) { return (db.employees || []).filter(e => e.id === id)[0] || null; }
+/* الشهر اللي بنشتغل عليه: الشهر الحالي إلا لو اختار شهر تاني */
+function empMonth() { return state.empMonth || todayISO().slice(0, 7); }
+function monthLbl(m) { const x = String(m).split('-'); return AR_MONTHS[parseInt(x[1], 10) - 1] + ' ' + x[0]; }
+function empMonthShift(d) {
+  const m = empMonth().split('-');
+  const dt = new Date(parseInt(m[0], 10), parseInt(m[1], 10) - 1 + d, 1);
+  state.empMonth = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+  render();
+}
+/* أيام الإجازة: paidOnly مش محددة = أيام بدون أجر، true = مدفوعة، false = بدون أجر */
+function empLeaveDays(id, month, paidOnly) {
+  return (db.empLeave || []).filter(l => l.empId === id && String(l.date).slice(0, 7) === month)
+    .filter(l => paidOnly === undefined ? !l.paid : (!!l.paid === !!paidOnly))
+    .reduce((s, l) => s + (Number(l.days) || 0), 0);
+}
+function empAdvSum(id, month) {
+  return (db.empAdv || []).filter(a => a.empId === id && (!month || String(a.date).slice(0, 7) === month)).reduce((s, a) => s + (a.amount || 0), 0);
+}
+function empPaidSum(id, month) {
+  return (db.empPay || []).filter(p => p.empId === id && (!month || p.month === month)).reduce((s, p) => s + (p.amount || 0), 0);
+}
+/* حساب المرتب: المرتب − خصم أيام بدون أجر − السلف − اللي اتدفع */
+function empCalc(id, month) {
+  const e = empById(id);
+  const salary = e ? (e.salary || 0) : 0;
+  const dayRate = Math.round(salary / 30);
+  const unpaidDays = empLeaveDays(id, month);
+  const ded = Math.round(dayRate * unpaidDays);
+  const adv = empAdvSum(id, month);
+  const paid = empPaidSum(id, month);
+  return { salary, dayRate, unpaidDays, paidDays: empLeaveDays(id, month, true), ded, adv, paid, due: salary - ded - adv - paid };
+}
+function viewStaff() {
+  const m = empMonth();
+  const list = (db.employees || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  const totSal = list.reduce((s, e) => s + (e.salary || 0), 0);
+  const totDue = list.reduce((s, e) => s + Math.max(0, empCalc(e.id, m).due), 0);
+  let h = '<div class="page-head"><div><h2>الموظفين</h2><div class="sub">مرتبات وإجازات وسلف — مدير النظام بس</div></div>' +
+    '<button class="btn primary" data-act="staffNew">+ موظف</button></div>';
+  h += '<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center">' +
+    '<button class="btn sm" data-act="empMonthPrev">‹ الشهر اللي فات</button>' +
+    '<div style="flex:1;text-align:center;font-weight:800">' + monthLbl(m) + '</div>' +
+    '<button class="btn sm" data-act="empMonthNext">الشهر اللي بعده ›</button></div></div>';
+  h += '<div class="grid3" style="margin-bottom:12px">' +
+    statCard('عدد الموظفين', String(list.length), '', '') +
+    statCard('مرتبات الشهر', egp(totSal), monthLbl(m), '') +
+    statCard('لسه مستحق', egp(totDue), 'بعد السلف والخصم', totDue ? 'warn' : 'ok') + '</div>';
+  if (!list.length) {
+    h += '<div class="card"><div class="hint">لسه مفيش موظفين. اضغط «+ موظف» واكتب اسمه ومرتبه الشهري، وبعدها تسجل إجازاته وسلفه والمرتب اللي قبضه.</div></div>';
+  } else {
+    h += '<div class="card"><h3>الموظفين <span class="sub">' + monthLbl(m) + '</span></h3><div class="rows">' +
+      list.map(e => {
+        const c = empCalc(e.id, m);
+        return '<div class="row" data-act="staffOpen" data-id="' + e.id + '"><div class="grow"><div class="t">' + esc(e.name) + (e.active === false ? ' <span class="pill">موقوف</span>' : '') + '</div>' +
+          '<div class="s">مرتب <b class="n">' + money(c.salary) + '</b> • إجازة بدون أجر <b class="n">' + c.unpaidDays + '</b> يوم • سلف <b class="n">' + money(c.adv) + '</b> • اتدفع <b class="n">' + money(c.paid) + '</b></div></div>' +
+          '<div style="text-align:left"><div class="n" style="font-weight:800">' + money(c.due) + '</div><div class="mini">مستحق الشهر</div></div></div>';
+      }).join('') + '</div></div>';
+  }
+  return h;
+}
+function viewEmpDetail() {
+  const e = empById(state.empId);
+  if (!e) { state.empId = null; return viewStaff(); }
+  const m = empMonth();
+  const c = empCalc(e.id, m);
+  const leaves = (db.empLeave || []).filter(l => l.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const advs = (db.empAdv || []).filter(a => a.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const pays = (db.empPay || []).filter(x => x.empId === e.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  let h = '<div class="page-head"><div><h2>' + esc(e.name) + '</h2><div class="sub">' + (e.phone ? esc(e.phone) + ' • ' : '') + 'مرتب شهري ' + egp(e.salary || 0) + '</div></div>' +
+    '<div class="row" style="gap:8px"><button class="btn sm" data-act="staffEdit" data-id="' + e.id + '">تعديل البيانات</button>' +
+    '<button class="btn sm" data-act="staffBack">‹ كل الموظفين</button></div></div>';
+  h += '<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center">' +
+    '<button class="btn sm" data-act="empMonthPrev">‹</button>' +
+    '<div style="flex:1;text-align:center;font-weight:800">بيان ' + monthLbl(m) + '</div>' +
+    '<button class="btn sm" data-act="empMonthNext">›</button></div></div>';
+  h += '<div class="card"><h3>بيان الشهر</h3>' +
+    closeKV('المرتب الشهري', money(c.salary)) +
+    closeKV('قيمة اليوم', money(c.dayRate) + ' <span class="mini">(المرتب ÷ 30)</span>') +
+    closeKV('إجازات مدفوعة', c.paidDays + ' يوم') +
+    closeKV('إجازات بدون أجر', c.unpaidDays + ' يوم <span class="mini">خصم ' + money(c.ded) + '</span>') +
+    closeKV('سلف الشهر', money(c.adv)) +
+    closeKV('اتدفع له', money(c.paid)) +
+    closeKV('المستحق', '<b>' + money(c.due) + '</b>', 'font-weight:800;color:' + (c.due > 0 ? '#8a5a00' : '#1b7f4b')) +
+    '<div class="btn-row mt8"><button class="btn primary" data-act="empPayNew" data-id="' + e.id + '">قبض المرتب</button>' +
+    '<button class="btn" data-act="empLeaveNew" data-id="' + e.id + '">+ إجازة</button>' +
+    '<button class="btn" data-act="empAdvNew" data-id="' + e.id + '">+ سلفة</button></div></div>';
+  h += '<div class="card"><h3>الإجازات <span class="sub">' + arCount(leaves.length, 'إجازة واحدة', 'إجازتين', 'إجازات', 'إجازة') + '</span></h3>' +
+    (leaves.length ? '<div class="rows">' + leaves.map(l => '<div class="row"><div class="grow"><div class="t">' + dShort(l.date) + ' • ' + (Number(l.days) || 0) + ' يوم ' +
+      (l.paid ? '<span class="pill">مدفوعة</span>' : '<span class="pill">بدون أجر</span>') + '</div><div class="s">' + (l.note ? esc(l.note) + ' • ' : '') + actorChip(l) + '</div></div></div>').join('') + '</div>'
+      : '<div class="hint">مفيش إجازات مسجلة.</div>') + '</div>';
+  h += '<div class="card"><h3>السلف <span class="sub">إجمالي ' + money(empAdvSum(e.id)) + '</span></h3>' +
+    (advs.length ? '<div class="rows">' + advs.map(a => '<div class="row"><div class="grow"><div class="t">' + dShort(a.date) + ' • ' + money(a.amount) + '</div><div class="s">' + (a.note ? esc(a.note) + ' • ' : '') + actorChip(a) + '</div></div></div>').join('') + '</div>'
+      : '<div class="hint">مفيش سلف مسجلة.</div>') + '</div>';
+  h += '<div class="card"><h3>المرتبات اللي قبضها <span class="sub">إجمالي ' + money(empPaidSum(e.id)) + '</span></h3>' +
+    (pays.length ? '<div class="rows">' + pays.map(x => '<div class="row"><div class="grow"><div class="t">' + monthLbl(x.month) + ' • ' + money(x.amount) + '</div><div class="s">اتقبض ' + dShort(x.date) + (x.note ? ' • ' + esc(x.note) : '') + ' • ' + actorChip(x) + '</div></div></div>').join('') + '</div>'
+      : '<div class="hint">مفيش مرتبات مسجلة.</div>') + '</div>';
+  return h;
+}
+/* إضافة / تعديل موظف */
+function empModal(id) {
+  const e = id ? empById(id) : null;
+  openModal(e ? 'تعديل بيانات الموظف' : 'موظف جديد',
+    '<div class="field"><label>اسم الموظف *</label><input id="empName" value="' + (e ? esc(e.name) : '') + '" placeholder="مثال: أحمد"></div>' +
+    '<div class="field"><label>التليفون</label><input id="empPhone" inputmode="tel" value="' + (e ? esc(e.phone || '') : '') + '" placeholder="اختياري"></div>' +
+    '<div class="field"><label>المرتب الشهري (ج.م) *</label><input id="empSalary" inputmode="decimal" value="' + (e ? money(e.salary || 0) : '') + '" placeholder="0"></div>' +
+    '<div class="field"><label>ملاحظات</label><input id="empNote" value="' + (e ? esc(e.note || '') : '') + '" placeholder="اختياري"></div>' +
+    '<button class="btn primary block lg" data-act="staffSave" data-id="' + (e ? e.id : '') + '">حفظ</button>');
+  setTimeout(() => { const el = $('#empName'); if (el) el.focus(); }, 80);
+}
+function empSave(id) {
+  const name = ($('#empName').value || '').trim();
+  const salary = P($('#empSalary').value);
+  if (!name) { toast('اكتب اسم الموظف', 'bad'); return; }
+  if (salary <= 0) { toast('اكتب المرتب الشهري', 'bad'); return; }
+  const phone = ($('#empPhone').value || '').trim();
+  const note = ($('#empNote').value || '').trim();
+  if (!Array.isArray(db.employees)) db.employees = [];
+  if (id) {
+    const e = empById(id);
+    if (!e) return;
+    Object.assign(e, { name: name, phone: phone, salary: salary, note: note }, actorStamp(), { updatedAt: nowLocal() });
+  } else {
+    db.employees.push(Object.assign({ id: uid(), name: name, phone: phone, salary: salary, note: note, active: true, createdAt: nowLocal() }, actorStamp()));
+  }
+  if (!save()) return failSave();
+  closeModal();
+  state.tab = 'staff';
+  if (!id) state.empId = (db.employees.slice(-1)[0] || {}).id || null;
+  render();
+  toast('اتحفظ');
+}
+/* إجازة */
+function empLeaveModal(id) {
+  openModal('إضافة إجازة',
+    '<div class="field"><label>التاريخ</label><input id="lvDate" type="date" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>عدد الأيام *</label><input id="lvDays" inputmode="decimal" value="1" placeholder="1"></div>' +
+    '<div class="field"><label>نوعها</label><select id="lvPaid"><option value="0">بدون أجر (بتتخصم من المرتب)</option><option value="1">مدفوعة (مش بتتخصم)</option></select></div>' +
+    '<div class="field"><label>ملاحظات</label><input id="lvNote" placeholder="اختياري"></div>' +
+    '<button class="btn primary block lg" data-act="empLeaveSave" data-id="' + id + '">حفظ الإجازة</button>');
+}
+function empLeaveSave(id) {
+  const days = Number(($('#lvDays').value || '').replace(/[^\d.]/g, ''));
+  const date = $('#lvDate').value || todayISO();
+  if (!(days > 0)) { toast('اكتب عدد الأيام', 'bad'); return; }
+  if (!Array.isArray(db.empLeave)) db.empLeave = [];
+  db.empLeave.push(Object.assign({ id: uid(), empId: id, date: date, days: days, paid: $('#lvPaid').value === '1', note: ($('#lvNote').value || '').trim() }, actorStamp()));
+  if (!save()) return failSave();
+  closeModal(); render(); toast('اتسجلت الإجازة');
+}
+/* سلفة */
+function empAdvModal(id) {
+  openModal('إضافة سلفة',
+    '<div class="field"><label>المبلغ (ج.م) *</label><input id="advAmt" inputmode="decimal" placeholder="0"></div>' +
+    '<div class="field"><label>التاريخ</label><input id="advDate" type="date" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>ملاحظات</label><input id="advNote" placeholder="اختياري"></div>' +
+    '<button class="btn primary block lg" data-act="empAdvSave" data-id="' + id + '">حفظ السلفة</button>');
+  setTimeout(() => { const el = $('#advAmt'); if (el) el.focus(); }, 80);
+}
+function empAdvSave(id) {
+  const amt = P($('#advAmt').value);
+  if (amt <= 0) { toast('اكتب مبلغ السلفة', 'bad'); return; }
+  if (!Array.isArray(db.empAdv)) db.empAdv = [];
+  db.empAdv.push(Object.assign({ id: uid(), empId: id, date: $('#advDate').value || todayISO(), amount: amt, note: ($('#advNote').value || '').trim() }, actorStamp()));
+  if (!save()) return failSave();
+  closeModal(); render(); toast('اتسجلت السلفة');
+}
+/* قبض المرتب */
+function empPayModal(id) {
+  const m = empMonth();
+  const c = empCalc(id, m);
+  openModal('قبض مرتب ' + monthLbl(m),
+    '<div class="hint" style="margin-bottom:10px">المستحق له الشهر ده: <b>' + egp(Math.max(0, c.due)) + '</b><br>المرتب ' + money(c.salary) + ' − خصم إجازة ' + money(c.ded) + ' − سلف ' + money(c.adv) + ' − اتدفع ' + money(c.paid) + '</div>' +
+    '<div class="field"><label>المبلغ اللي بيتقبض (ج.م) *</label><input id="epAmt" inputmode="decimal" value="' + money(Math.max(0, c.due)) + '"></div>' +
+    '<div class="field"><label>التاريخ</label><input id="epDate" type="date" value="' + todayISO() + '"></div>' +
+    '<div class="field"><label>ملاحظات</label><input id="epNote" placeholder="اختياري"></div>' +
+    '<button class="btn primary block lg" data-act="empPaySave" data-id="' + id + '">تسجيل القبض</button>');
+  setTimeout(() => { const el = $('#epAmt'); if (el) el.select(); }, 80);
+}
+function empPaySave(id) {
+  const amt = P($('#epAmt').value);
+  if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
+  if (!Array.isArray(db.empPay)) db.empPay = [];
+  db.empPay.push(Object.assign({ id: uid(), empId: id, month: empMonth(), date: $('#epDate').value || todayISO(), amount: amt, note: ($('#epNote').value || '').trim() }, actorStamp()));
+  if (!save()) return failSave();
+  closeModal(); render(); toast('اتسجل القبض');
+}
+
 function viewClose() {
   const date = state.closeDate || todayISO();
   const saved = closeFor(date);
@@ -4318,6 +4547,22 @@ function viewClose() {
     '<label style="font-size:12.5px;font-weight:700;color:#5b6b80">يوم التقفيل</label>' +
     '<input type="date" data-inp="closeDate" value="' + esc(date) + '" style="width:170px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-family:inherit">' +
     '<div class="mini" style="flex:1;text-align:left">' + (saved ? 'اليوم ده متقفل ومحفوظ' : 'لسه متقفلش — اكتب كاش البداية والكاش اللي عدّيته') + '</div></div></div>';
+
+  /* كارت ساعة فتح المحل وقفله — بيظهر سواء اليوم متقفل أو لسه */
+  const fo = firstOpen(date);
+  const opens = openLog(date);
+  h += '<div class="card"><h3>ساعة فتح المحل <span class="sub">' + dShort(date) + '</span></h3><div class="grid">' +
+    statCard('فتح المحل', fo ? dTime(fo.at) : 'مش مسجّل', fo ? (actorTxt({ byRole: fo.byRole, byName: fo.byName }) || '') : 'لسه محدش دخل النهارده', 'ok') +
+    statCard('قفل المحل', saved && saved.closedAt ? dTime(saved.closedAt) : 'لسه مفتوح', saved ? 'مع تقفيل اليوم' : 'بيتسجل لما تحفظ التقفيل', saved ? 'brand' : 'warn') +
+    statCard('اللي دخلوا النهارده', String(opens.length), opens.length ? arCount(opens.length, 'دخول واحد', 'دخولين', 'دخول', 'دخول') : 'مفيش', '') +
+    '</div>';
+  if (opens.length) {
+    h += '<div class="rows" style="margin-top:8px">' + opens.map(x => '<div class="row"><div class="grow"><div class="t">' + dTime(x.at) + '</div>' +
+      '<div class="s">' + actorChip(x) + '</div></div></div>').join('') + '</div>';
+  } else {
+    h += '<div class="hint" style="margin-top:8px">لسه مفيش حد دخل البرنامج النهارده. أول ما حد يدخل بالباسورد، ساعة الفتح بتتسجل هنا لوحدها.</div>';
+  }
+  h += '</div>';
 
   if (saved) {
     h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + ' بواسطة ' + actorChip(saved) + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
@@ -4386,8 +4631,12 @@ function closeSave(date) {
   /* الدرج كاش بس — نفس معادلة الشاشة بالحرف */
   const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
   const noteEl = $('#closeNote');
+  /* ساعة الفتح (أول دخول في اليوم) وساعة القفل (لحظة حفظ التقفيل) — بيتحفظوا جوه التقفيل نفسه */
+  const fo = firstOpen(date);
   const rec = {
     id: uid(), date: date, at: nowLocal(), byRole: (SESSION && SESSION.role) || '', byName: (SESSION && SESSION.name) || '',
+    openedAt: fo ? fo.at : '', openedRole: fo ? fo.byRole : '', openedName: fo ? fo.byName : '',
+    closedAt: nowLocal(),
     startCash: start, expected: expected, counted: counted, diff: counted - expected,
     sales: c.sales, retail: c.retail, whole: c.whole, cash: c.cash, credit: c.credit,
     collections: c.collections, exp: c.exp, retTotal: c.retTotal, retCash: c.retCash,
@@ -4417,6 +4666,9 @@ function closeReceiptHTML(c) {
   return `<div class="print-sheet receipt rc rc-a rs-m" style="padding-bottom:6mm">
     <div class="r-head"><div class="r-shop">${esc(db.shop.name)}</div><div class="r-en">ELMONA</div><div class="r-foot" style="margin:2px 0 0">تقفيل يوم ${dShort(c.date)}</div></div>
     <div class="r-line"></div>
+    ${c.openedAt ? row('فتح المحل', dTime(c.openedAt)) : ''}
+    ${c.closedAt ? row('قفل المحل', dTime(c.closedAt)) : ''}
+    ${(c.openedAt || c.closedAt) ? '<div class="r-line"></div>' : ''}
     ${row('المبيعات', money(c.sales))}
     ${row('قطاعي', money(c.retail))}
     ${row('جملة', money(c.whole))}
@@ -4465,6 +4717,8 @@ function closeA4HTML(c) {
       <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div><div>${actorChip(c)}</div></div></div>
     <table>
       <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
+      ${c.openedAt ? row('فتح المحل', dTime(c.openedAt)) : ''}
+      ${c.closedAt ? row('قفل المحل', dTime(c.closedAt)) : ''}
       ${row('إجمالي المبيعات (' + arCount(c.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة') + ')', money(c.sales))}
       ${row('مبيعات قطاعي', money(c.retail))}
       ${row('مبيعات جملة', money(c.whole))}
@@ -5244,6 +5498,19 @@ document.addEventListener('click', function (e) {
     case 'revDel':
       confirmBox('هتمسح الإيراد ده؟', 'امسح', true).then(ok => { if (!ok) return; db.revenues = db.revenues.filter(x => x.id !== id); if (!save()) return failSave(); render(); toast('تم المسح'); });
       break;
+    case 'staffNew': empModal(''); break;
+    case 'staffEdit': empModal(id); break;
+    case 'staffSave': empSave(id); break;
+    case 'staffOpen': state.empId = id; state.tab = 'staff'; render(); window.scrollTo(0, 0); break;
+    case 'staffBack': state.empId = null; render(); break;
+    case 'empLeaveNew': empLeaveModal(id); break;
+    case 'empLeaveSave': empLeaveSave(id); break;
+    case 'empAdvNew': empAdvModal(id); break;
+    case 'empAdvSave': empAdvSave(id); break;
+    case 'empPayNew': empPayModal(id); break;
+    case 'empPaySave': empPaySave(id); break;
+    case 'empMonthPrev': empMonthShift(-1); break;
+    case 'empMonthNext': empMonthShift(1); break;
     case 'setExpTab': state.expTab = tabA; render(); break;
     case 'preset': presetRange(el.getAttribute('data-p')); render(); break;
     case 'setStockTab': state.stockTab = tabA; render(); break;
