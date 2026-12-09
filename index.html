@@ -972,6 +972,7 @@ const TAB_ROLES = {
   profit:    ['admin', 'accountant'],
   credit:    ['admin', 'accountant'],
   reports:   ['admin', 'accountant'],
+  close:     ['admin', 'accountant'],
   returns:   ['admin', 'accountant'],
   supplier:  ['admin', 'accountant'],
   purchase:  ['admin', 'accountant'],
@@ -994,7 +995,7 @@ function actOK(act) {
   return SELLER_ACTS.indexOf(act) >= 0;
 }
 /* الأفعال اللي بتغيّر البيانات. المحاسب بيشوف بس — ممنوع عليه أي إضافة أو تعديل أو مسح. */
-const WRITE_ACTS = ['delInv', 'prodDel', 'custNew', 'custEdit', 'custDel',
+const WRITE_ACTS = ['delInv', 'closeSave', 'prodDel', 'custNew', 'custEdit', 'custDel',
   'payNew', 'paySave', 'payDel', 'recvNew', 'recvPick', 'vouNew', 'vouPick',
   'expNew', 'expSave', 'expDel', 'revNew', 'revSave', 'revDel',
   'supNew', 'supEdit', 'supSave', 'supDel', 'supPay', 'supPaySave', 'supPayDel',
@@ -1027,7 +1028,7 @@ function blankDB() {
     v: 1, demo: false,
     shop: { name: 'المنى للملابس', lowStock: 3, lastBackup: '', nextNum: 1, nextPurchase: 1 },
     products: [], customers: [], invoices: [], payments: [], expenses: [], revenues: [],
-    suppliers: [], purchases: [], supPays: []
+    suppliers: [], purchases: [], supPays: [], closes: []
   };
 }
 function fixDB(d) {
@@ -1040,6 +1041,7 @@ function fixDB(d) {
   if (!out.shop.nextNum) out.shop.nextNum = out.invoices.length + 1;
   if (!out.shop.nextPurchase) out.shop.nextPurchase = out.purchases.length + 1;
   if (!Array.isArray(out.returns)) out.returns = [];
+  if (!Array.isArray(out.closes)) out.closes = [];
   if (!out.users || typeof out.users !== 'object') out.users = { admin: '123', accountant: '123', seller: '123' };
   if (!out.shop.design || typeof out.shop.design !== 'object') out.shop.design = {};
   migrateVariants(out);
@@ -1353,10 +1355,11 @@ const TABS = [
   { id: 'stock', label: 'المخزون', icon: '<path d="M3 7 12 3l9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>' },
   { id: 'customers', label: 'العملاء', icon: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17.2 5.6a3 3 0 0 1 0 5.6M18.6 20a6 6 0 0 0-2.3-4.6"/>' },
   { id: 'expenses', label: 'الحسابات', icon: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>' },
-  { id: 'reports', label: 'التقارير', icon: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>' }
+  { id: 'reports', label: 'التقارير', icon: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>' },
+  { id: 'close', label: 'تقفيل اليوم', icon: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>' }
 ];
 
-const state = { tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
+const state = { closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
 
 function go(tab, opts) {
   if (!canTab(tab)) { denied(); return; }
@@ -1403,6 +1406,7 @@ function render() {
   else if (state.tab === 'customer') html = viewCustomerDetail();
   else if (state.tab === 'expenses') html = viewExpenses();
   else if (state.tab === 'reports') html = viewReports();
+  else if (state.tab === 'close') html = viewClose();
   else if (state.tab === 'invoices') html = viewInvoices();
   else if (state.tab === 'receipts') html = viewReceipts();
   else if (state.tab === 'vouchers') html = viewVouchers();
@@ -3584,6 +3588,290 @@ function printReport() {
 }
 
 /* ────────────────────────────────────────────────────────────────────
+   القسم: تقفيل اليوم
+   إيه اللي بيحصل هنا: بنجمع حركة يوم واحد (مبيعات نقدي وآجل، قطاعي وجملة، تحصيلات،
+   مصروفات، مرتجعات) ونطلع «الكاش المتوقع في الدرج». المستخدم بيكتب كاش بداية اليوم
+   والكاش اللي عدّه، والبرنامج بيطلع الفرق. التقفيل بيتحفظ بتاريخه وميتعدلش بعد كده.
+   الدوال: closeData ، closeFor ، closeSumHTML ، viewClose ، closeSave ، closeOpen ،
+   printClose80 ، printCloseA4 ، closeReceiptHTML ، closeA4HTML
+   ────────────────────────────────────────────────────────────────── */
+/* أرقام يوم واحد. كلها من الفواتير والدفعات والمصروفات والمرتجعات المسجلة، مش أرقام مكتوبة. */
+function closeData(date) {
+  const d = date || todayISO();
+  let cash = 0, credit = 0, retail = 0, whole = 0, nInv = 0, creditDown = 0;
+  db.invoices.forEach(i => {
+    if (!inRange(i.date, d, d)) return;
+    nInv++;
+    if (i.type === 'cash') cash += i.total; else { credit += i.total; creditDown += (i.paid || 0); }
+    if (i.mode === 'whole') whole += i.total; else retail += i.total;
+  });
+  /* التحصيلات: دفعات العملاء على فواتير آجل + العرابين اللي دخلت مع فواتير آجل النهارده */
+  let pays = 0;
+  db.payments.forEach(p => { if (inRange(p.date, d, d)) pays += p.amount; });
+  const collections = pays + creditDown;
+  let exp = 0;
+  db.expenses.forEach(e => { if (inRange(e.date, d, d)) exp += e.amount; });
+  let rev = 0;
+  db.revenues.forEach(r => { if (inRange(r.date, d, d)) rev += r.amount; });
+  let retTotal = 0, retCash = 0;
+  (db.returns || []).forEach(r => {
+    if (!inRange(r.date, d, d)) return;
+    retTotal += r.total;
+    const inv = db.invoices.filter(x => x.id === r.invoiceId)[0];
+    if (!inv || inv.type === 'cash') retCash += r.total;
+  });
+  let supPaid = 0;
+  db.purchases.forEach(p => { if (inRange(p.date, d, d)) supPaid += (p.paid || 0); });
+  db.supPays.forEach(p => { if (inRange(p.date, d, d)) supPaid += p.amount; });
+  const sales = cash + credit;
+  const hasMove = nInv > 0 || collections > 0 || exp > 0 || retTotal > 0 || rev > 0 || supPaid > 0;
+  return { date: d, cash, credit, sales, retail, whole, nInv, pays, creditDown, collections, exp, rev, retTotal, retCash, supPaid, hasMove };
+}
+/* التقفيل المحفوظ لتاريخ معيّن (لو موجود) */
+function closeFor(date) { return (db.closes || []).filter(c => c.date === date)[0]; }
+/* الفرق بين حركة اليوم دلوقتي والتقفيل المحفوظ — لو فيه بيع بعد التقفيل بيبان هنا */
+function closeDrift(saved, cur) {
+  const keys = [['sales', 'المبيعات'], ['collections', 'التحصيلات'], ['exp', 'المصروفات'], ['retTotal', 'المرتجعات'], ['supPaid', 'مدفوع للموردين'], ['rev', 'إيرادات تانية'], ['nInv', 'عدد الفواتير']];
+  return keys.filter(k => (saved[k[0]] || 0) !== (cur[k[0]] || 0))
+    .map(k => k[1] + ': ' + (k[0] === 'nInv' ? (saved[k[0]] || 0) + ' → ' + (cur[k[0]] || 0) : money(saved[k[0]] || 0) + ' → ' + money(cur[k[0]] || 0)));
+}
+/* كارت رقم صغير جوه التقفيل */
+function closeKV(k, v, cls) { return `<div class="kv"><span>${esc(k)}</span><span class="n"${cls ? ' style="' + cls + '"' : ''}>${v}</span></div>`; }
+
+/* ملخص التقفيل: الأرقام + المتوقع + الفرق. بيتحدّث لوحده مع الكتابة من غير ما الشاشة تترسم تاني. */
+function closeSumHTML(date) {
+  const c = closeData(date);
+  const start = P(state.closeStart) || 0;
+  /* الدرج: كل حاجة بتتحرك كاش بتدخل بالاتجاه الصح */
+  const expected = start + c.cash + c.collections + c.rev - c.exp - c.retCash - c.supPaid;
+  const counted = state.closeCount === '' ? null : P(state.closeCount);
+  const diff = counted === null ? null : counted - expected;
+  const diffTxt = diff === null ? '—' : (diff === 0 ? 'مطابق تمامًا' : (diff > 0 ? 'زيادة ' + money(diff) : 'عجز ' + money(-diff)));
+  const diffCol = diff === null ? '#33475f' : diff === 0 ? '#1b7f4b' : diff > 0 ? '#8a5a00' : '#b02a24';
+  let h = '<div class="card"><h3>حركة اليوم <span class="sub">' + dShort(date) + '</span></h3>';
+  if (!c.hasMove) {
+    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>مفيش حركة في اليوم ده</b>مفيش فواتير ولا تحصيلات ولا مصروفات ولا مرتجعات في ' + dShort(date) + '. لو الدرج فيه كاش من إمبارح، اكتبه في «كاش بداية اليوم» وسجّل التقفيل.</div></div>';
+  } else {
+    h += '<div class="grid">' +
+      statCard('إجمالي المبيعات', egp(c.sales), arCount(c.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'), 'brand') +
+      statCard('قطاعي', egp(c.retail), 'بيع بالمقاس', '') +
+      statCard('جملة', egp(c.whole), 'بيع بالكمية', '') +
+      statCard('نقدي', egp(c.cash), 'دخل الدرج', 'ok') +
+      statCard('آجل', egp(c.credit), 'على العملاء', 'warn') +
+      statCard('تحصيلات من العملاء', egp(c.collections), c.pays ? 'دفعات ' + money(c.pays) + ' + عرابين ' + money(c.creditDown) : 'عرابين آجل', '') +
+      statCard('المصروفات', egp(c.exp), 'خارج من الدرج', c.exp ? 'bad' : '') +
+      statCard('المرتجعات', egp(c.retTotal), 'منها كاش ' + money(c.retCash), c.retTotal ? 'warn' : '') +
+      '</div>';
+    h += '<div class="card" style="box-shadow:none;background:#f8fafc;margin-top:10px">' +
+      closeKV('كاش بداية اليوم', money(start)) +
+      closeKV('+ مبيعات نقدية', money(c.cash)) +
+      closeKV('+ تحصيلات من العملاء', money(c.collections)) +
+      closeKV('+ إيرادات تانية', money(c.rev)) +
+      closeKV('− مصروفات', money(c.exp)) +
+      closeKV('− مرتجعات نقدية', money(c.retCash)) +
+      closeKV('− مدفوع للموردين', money(c.supPaid)) +
+      '<div class="kv" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span><b>الكاش المتوقع في الدرج</b></span><span class="n" style="font-weight:800;font-size:16px">' + egp(expected) + '</span></div>' +
+      '</div>';
+  }
+  h += '<div class="two mt8">' +
+    '<div class="field" style="margin:0"><label>كاش بداية اليوم (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeStart" value="' + esc(state.closeStart) + '" placeholder="0"></div>' +
+    '<div class="field" style="margin:0"><label>الكاش اللي عدّيته فعلاً (ج.م)</label><input class="n" inputmode="decimal" data-inp="closeCount" value="' + esc(state.closeCount) + '" placeholder="0"></div>' +
+    '</div>';
+  h += '<div class="card" style="box-shadow:none;background:#fff;margin-top:10px;border:1px solid var(--line)">' +
+    '<div class="kv"><span>المتوقع</span><span class="n">' + egp(expected) + '</span></div>' +
+    '<div class="kv"><span>اللي عدّيته</span><span class="n">' + (counted === null ? '—' : egp(counted)) + '</span></div>' +
+    '<div class="kv"><span><b>الفرق</b></span><span class="n" style="font-weight:800;color:' + diffCol + '">' + diffTxt + '</span></div>' +
+    '</div></div>';
+  return h;
+}
+
+function viewClose() {
+  const date = state.closeDate || todayISO();
+  const saved = closeFor(date);
+  const cur = closeData(date);
+  let h = '<div class="card" style="padding:12px 14px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+    '<label style="font-size:12.5px;font-weight:700;color:#5b6b80">يوم التقفيل</label>' +
+    '<input type="date" data-inp="closeDate" value="' + esc(date) + '" style="width:170px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-family:inherit">' +
+    '<div class="mini" style="flex:1;text-align:left">' + (saved ? 'اليوم ده متقفل ومحفوظ' : 'لسه متقفلش — اكتب كاش البداية والكاش اللي عدّيته') + '</div></div></div>';
+
+  if (saved) {
+    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + (saved.byName ? ' بواسطة ' + esc(saved.byName) : '') + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
+    const drift = closeDrift(saved, cur);
+    if (drift.length) {
+      h += '<div class="banner" style="background:#fdf6e3;color:#8a5a00"><div><b>فيه حركة بعد التقفيل</b>' + esc(drift.join(' • ')) + '. الحركة دي مش داخلة في التقفيل المحفوظ — سجّل تقفيل تاني لما تحب، أو راجعها في التقارير.</div></div>';
+    }
+    h += '<div class="card"><h3>تقفيل ' + dShort(saved.date) + '</h3><div class="grid">' +
+      statCard('المبيعات', egp(saved.sales), arCount(saved.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة'), 'brand') +
+      statCard('قطاعي', egp(saved.retail), '', '') +
+      statCard('جملة', egp(saved.whole), '', '') +
+      statCard('نقدي', egp(saved.cash), '', 'ok') +
+      statCard('آجل', egp(saved.credit), '', 'warn') +
+      statCard('تحصيلات', egp(saved.collections), '', '') +
+      statCard('مصروفات', egp(saved.exp), '', saved.exp ? 'bad' : '') +
+      statCard('مرتجعات', egp(saved.retTotal), '', saved.retTotal ? 'warn' : '') +
+      statCard('إيرادات تانية', egp(saved.rev || 0), '', '') +
+      statCard('مدفوع للموردين', egp(saved.supPaid || 0), 'كاش خارج', '') +
+      '</div>' +
+      '<div class="card" style="box-shadow:none;background:#f8fafc;margin-top:10px">' +
+      closeKV('كاش بداية اليوم', money(saved.startCash)) +
+      closeKV('الكاش المتوقع', money(saved.expected)) +
+      closeKV('اللي عدّه', money(saved.counted)) +
+      closeKV('الفرق', saved.diff === 0 ? 'مطابق' : (saved.diff > 0 ? 'زيادة ' + money(saved.diff) : 'عجز ' + money(-saved.diff)), 'font-weight:800;color:' + (saved.diff === 0 ? '#1b7f4b' : saved.diff > 0 ? '#8a5a00' : '#b02a24')) +
+      (saved.note ? closeKV('ملاحظات', esc(saved.note)) : '') +
+      '</div>' +
+      '<div class="btn-row mt8"><button class="btn primary" data-act="printClose" data-id="' + saved.id + '">طباعة ريسيت 80 مم</button>' +
+      '<button class="btn sm" data-act="printCloseA4" data-id="' + saved.id + '">طباعة A4</button></div></div>';
+  } else {
+    h += '<div id="closeSum">' + closeSumHTML(date) + '</div>';
+    h += '<div class="card"><div class="field"><label>ملاحظات على التقفيل (اختياري)</label><input id="closeNote" placeholder="مثال: فرق 10 جنيه بسبب فكة"></div>' +
+      (myRole() === 'accountant'
+        ? '<div class="hint">الحفظ بيتعمل من مدير النظام. المحاسب بيشوف التقفيلات ويطبعها بس.</div>'
+        : '<button class="btn primary block lg" data-act="closeSave" data-id="' + date + '">حفظ تقفيل ' + dShort(date) + '</button>' +
+          '<div class="hint mt8">بعد الحفظ التقفيل بيتقفل وميتعدلش. لو حصل بيع بعد كده، البرنامج هيقولك إن فيه حركة بعد التقفيل.</div>') + '</div>';
+  }
+
+  /* قايمة التقفيلات السابقة */
+  const list = (db.closes || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  h += '<div class="card"><h3>التقفيلات السابقة' + (list.length ? ' <span class="sub">' + arCount(list.length, 'تقفيل واحد', 'تقفيلين', 'تقفيلات', 'تقفيل') + '</span>' : '') + '</h3>';
+  if (!list.length) {
+    h += '<div class="empty">مفيش تقفيلات محفوظة لسه</div>';
+  } else {
+    h += '<div class="list">' + list.map(c => {
+      const dc = c.diff === 0 ? '#1b7f4b' : c.diff > 0 ? '#8a5a00' : '#b02a24';
+      const dt = c.diff === 0 ? 'مطابق' : (c.diff > 0 ? 'زيادة ' + money(c.diff) : 'عجز ' + money(-c.diff));
+      return `<div class="item"><div class="main"><div class="t">${dShort(c.date)}</div>
+        <div class="s">مبيعات ${money(c.sales)} • نقدي ${money(c.cash)} • آجل ${money(c.credit)} • متوقع ${money(c.expected)} • عدّه ${money(c.counted)}</div></div>
+        <div class="end" style="display:flex;align-items:center;gap:6px">
+          <span class="pill" style="color:${dc};border-color:${dc}">${dt}</span>
+          <button class="btn sm" data-act="closeOpen" data-id="${c.date}">فتح</button>
+          <button class="btn sm" data-act="printClose" data-id="${c.id}">طباعة</button>
+        </div></div>`;
+    }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+
+/* حفظ التقفيل: بيتحفظ بتاريخه وبأرقام لحظة الحفظ، وميتعدلش بعد كده */
+function closeSave(date) {
+  const c = closeData(date);
+  if (closeFor(date)) { toast('اليوم ده متقفل ومحفوظ بالفعل', 'bad'); return; }
+  const start = P(state.closeStart) || 0;
+  const counted = state.closeCount === '' ? null : P(state.closeCount);
+  if (counted === null) { toast('اكتب الكاش اللي عدّيته الأول', 'bad'); return; }
+  const expected = start + c.cash + c.collections + c.rev - c.exp - c.retCash - c.supPaid;
+  const noteEl = $('#closeNote');
+  const rec = {
+    id: uid(), date: date, at: nowLocal(), byName: (SESSION && SESSION.name) || '',
+    startCash: start, expected: expected, counted: counted, diff: counted - expected,
+    sales: c.sales, retail: c.retail, whole: c.whole, cash: c.cash, credit: c.credit,
+    collections: c.collections, exp: c.exp, retTotal: c.retTotal, retCash: c.retCash,
+    nInv: c.nInv, rev: c.rev, supPaid: c.supPaid, note: noteEl ? noteEl.value.trim() : ''
+  };
+  db.closes.push(rec);
+  if (!save()) return failSave();
+  state.closeStart = ''; state.closeCount = '';
+  render();
+  toast('تم حفظ تقفيل ' + dShort(date), 'ok');
+}
+function closeOpen(date) { state.closeDate = date; state.closeStart = ''; state.closeCount = ''; state.tab = 'close'; render(); window.scrollTo(0, 0); }
+function closeById(id) { return (db.closes || []).filter(c => c.id === id || c.date === id)[0]; }
+
+/* ريسيت تقفيل 80 مم — نفس ستايل ريسيت الفاتورة (rc-a) */
+function closeReceiptHTML(c) {
+  const row = (k, v, bold) => `<div class="r-row${bold ? ' big' : ''}"><span class="k">${esc(k)}</span><b class="n">${v}</b></div>`;
+  const diffTxt = c.diff === 0 ? 'مطابق' : (c.diff > 0 ? 'زيادة ' + money(c.diff) : 'عجز ' + money(-c.diff));
+  return `<div class="print-sheet receipt rc rc-a rs-m" style="padding-bottom:6mm">
+    <div class="r-head"><div class="r-shop">${esc(db.shop.name)}</div><div class="r-en">ELMONA</div><div class="r-foot" style="margin:2px 0 0">تقفيل يوم ${dShort(c.date)}</div></div>
+    <div class="r-line"></div>
+    ${row('المبيعات', money(c.sales))}
+    ${row('قطاعي', money(c.retail))}
+    ${row('جملة', money(c.whole))}
+    ${row('نقدي', money(c.cash))}
+    ${row('آجل', money(c.credit))}
+    ${row('تحصيلات', money(c.collections))}
+    ${row('إيرادات تانية', money(c.rev))}
+    ${row('مصروفات', money(c.exp))}
+    ${row('مرتجعات', money(c.retTotal))}
+    ${row('مدفوع للموردين', money(c.supPaid))}
+    ${row('عدد الفواتير', c.nInv)}
+    <div class="r-line"></div>
+    ${row('كاش البداية', money(c.startCash))}
+    ${row('المتوقع', money(c.expected), true)}
+    ${row('اللي عدّه', money(c.counted))}
+    ${row('الفرق', diffTxt, true)}
+    <div class="r-line"></div>
+    <div class="r-foot">${dShort(c.date)} ${String(c.at).slice(11, 16)}${c.byName ? ' • ' + esc(c.byName) : ''}</div>
+    ${c.note ? '<div class="r-foot">' + esc(c.note) + '</div>' : ''}
+  </div>`;
+}
+/* تقفيل A4 */
+function closeA4HTML(c) {
+  const row = (k, v, b) => `<tr><td>${esc(k)}</td><td${b ? ' style="font-weight:800"' : ''}>${v}</td></tr>`;
+  const diffTxt = c.diff === 0 ? 'مطابق' : (c.diff > 0 ? 'زيادة ' + money(c.diff) : 'عجز ' + money(-c.diff));
+  return `<div class="print-sheet">
+    <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>تقفيل يوم ${dShort(c.date)}</div></div></div>
+      <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div>${c.byName ? '<div>' + esc(c.byName) + '</div>' : ''}</div></div>
+    <table>
+      <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
+      ${row('إجمالي المبيعات (' + arCount(c.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة') + ')', money(c.sales))}
+      ${row('مبيعات قطاعي', money(c.retail))}
+      ${row('مبيعات جملة', money(c.whole))}
+      ${row('مبيعات نقدي', money(c.cash))}
+      ${row('مبيعات آجل', money(c.credit))}
+      ${row('تحصيلات من العملاء', money(c.collections))}
+      ${row('إيرادات تانية', money(c.rev))}
+      ${row('المصروفات', money(c.exp))}
+      ${row('مدفوع للموردين', money(c.supPaid))}
+      ${row('المرتجعات (منها كاش ' + money(c.retCash) + ')', money(c.retTotal))}
+    </table>
+    <h3>الدرج</h3>
+    <table>
+      <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
+      ${row('كاش بداية اليوم', money(c.startCash))}
+      ${row('الكاش المتوقع', money(c.expected), true)}
+      ${row('الكاش اللي اتعدّ', money(c.counted))}
+      ${row('الفرق', diffTxt, true)}
+    </table>
+    ${c.note ? '<div class="foot">ملاحظات: ' + esc(c.note) + '</div>' : ''}
+    <div class="foot">${esc(db.shop.name)} • طُبع ${dShort(todayISO())}</div>
+  </div>`;
+}
+/* طباعة أي ورقة على 80 مم: بنقيس طولها بقواعد الطباعة وبعدين نظبط مقاس الورقة */
+function printSheet80(innerHTML, title) {
+  const pa = $('#printArea');
+  pa.innerHTML = innerHTML;
+  const mSt = document.createElement('style');
+  mSt.id = 'measureCss';
+  mSt.textContent = printCssText();
+  document.head.appendChild(mSt);
+  document.documentElement.classList.add('p80');
+  const oldCss = pa.getAttribute('style') || '';
+  pa.setAttribute('style', 'display:block;position:fixed;left:-10000px;top:0;width:80mm');
+  const hMm = sheetHeightMm(pa);
+  pa.setAttribute('style', oldCss);
+  mSt.remove();
+  setPageSize('@page{size:80mm ' + hMm + 'mm; margin:0}');
+  const old = document.title;
+  document.title = title || 'تقفيل';
+  setTimeout(() => {
+    try { window.print(); } catch (e) { }
+    setTimeout(() => { document.title = old; }, 1000);
+  }, 60);
+}
+function printClose80(id) {
+  const c = closeById(id);
+  if (!c) return;
+  printSheet80(closeReceiptHTML(c), 'تقفيل ' + c.date);
+}
+function printCloseA4(id) {
+  const c = closeById(id);
+  if (!c) return;
+  $('#printArea').innerHTML = closeA4HTML(c);
+  setPageSize('@page{size:A4; margin:0}');
+  setTimeout(() => { try { window.print(); } catch (e) { } }, 60);
+}
+
+/* ────────────────────────────────────────────────────────────────────
    القسم: كل الفواتير
    إيه اللي بيحصل هنا: مجموعة دوال وتنسيق القسم «كل الفواتير».
    الدوال: invFiltered ، invBoxHTML ، viewInvoices
@@ -4212,6 +4500,11 @@ document.addEventListener('click', function (e) {
     case 'cfmNo': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(false); } break;
     case 'newInvoice': state.inv = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
     case 'setType': { const d = draft(); d.type = typeA; if (typeA === 'cash') d.paid = ''; render(); break; }
+    /* تقفيل اليوم */
+    case 'closeSave': closeSave(id || state.closeDate || todayISO()); break;
+    case 'closeOpen': closeOpen(id); break;
+    case 'printClose': printClose80(id); break;
+    case 'printCloseA4': printCloseA4(id); break;
     /* تغيير قطاعي/جملة في فاتورة لسه بتتكتب: بيعيد تسعير السطور اللي محدش عدّل سعرها بإيده بس،
        والفواتير المحفوظة قبل كده مش بتتأثر. */
     case 'setMode': {
@@ -4391,6 +4684,9 @@ document.addEventListener('input', function (e) {
       updateSaveBtn();
     }
   }
+  else if (k === 'closeDate') { state.closeDate = v || todayISO(); state.closeStart = ''; state.closeCount = ''; render(); }
+  else if (k === 'closeStart') { state.closeStart = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
+  else if (k === 'closeCount') { state.closeCount = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
   else if (k === 'stockQ') {
     state.stockQ = v;
     const q = norm(v);
