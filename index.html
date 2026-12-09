@@ -747,6 +747,7 @@ body.auth{background:#0f1f38}
 .rc-preview .print-sheet.receipt.rs-l .r-shop{font-size:17px}
 .rc-preview .print-sheet.receipt.rs-l .r-row.big{font-size:14px}
 
+
 /* ────────────────────────────────────────────────────────────────────
    القسم: الوضع الليلي (CSS)
    إيه اللي بيحصل هنا: لما <html> بياخد كلاس dark، بنقلب الألوان لخلفية غامقة وخط فاتح.
@@ -842,6 +843,7 @@ body.auth{background:#0f1f38}
     </div>
     <div class="grow"></div>
     <button class="icon-btn" id="btnLogout" title="خروج" aria-label="خروج"><svg viewBox="0 0 24 24"><path d="M15 17l5-5-5-5"/><path d="M20 12H9"/><path d="M12 19H6a2 2 0 01-2-2V7a2 2 0 012-2h6"/></svg></button>
+    <button class="icon-btn" id="btnBackup" title="نسخة احتياطية" aria-label="نسخة احتياطية"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></button>
     <button class="icon-btn" id="btnSettings" title="الإعدادات" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="icon-btn" id="btnTheme" data-act="themeToggle" title="الوضع الليلي" aria-label="الوضع الليلي"></button>
   </div>
@@ -1015,10 +1017,10 @@ const I = {
    عشان تزوّد زر جديد: زوّد سطر في المصفوفة دي، وحدّد الأدوار اللي تشوفه. */
 const HOME_TILES = [
   { id: 'stock', ic: I.box, name: 'المخزون', act: 'go', tab: 'stock', roles: ['admin', 'accountant', 'seller'] },
-  { id: 'cust', ic: I.people, name: 'العملاء', act: 'go', tab: 'customers', roles: ['admin', 'accountant'] },
+  { id: 'cust', ic: I.people, name: 'العملاء', act: 'go', tab: 'customers', roles: ['admin', 'accountant', 'seller'] },
   { id: 'sup', ic: I.truck, name: 'الموردين', act: 'go', tab: 'stock', sub: 'sup', roles: ['admin', 'accountant'] },
   { id: 'pay', ic: I.out, name: 'سندات الصرف', act: 'go', tab: 'vouchers', roles: ['admin', 'accountant'] },
-  { id: 'recv', ic: I.inn, name: 'سندات القبض', act: 'go', tab: 'receipts', roles: ['admin', 'accountant'] },
+  { id: 'recv', ic: I.inn, name: 'سندات القبض', act: 'go', tab: 'receipts', roles: ['admin', 'accountant', 'seller'] },
   { id: 'exp', ic: I.receipt, name: 'المصروفات', act: 'go', tab: 'expenses', roles: ['admin', 'accountant'] },
   { id: 'profit', ic: I.chart, name: 'حساب الأرباح', act: 'go', tab: 'profit', roles: ['admin', 'accountant'] },
   { id: 'reports', ic: I.bars, name: 'تقارير المبيعات', act: 'go', tab: 'reports', roles: ['admin', 'accountant'] },
@@ -1062,10 +1064,11 @@ const TAB_ROLES = {
   invoice:   ['admin', 'accountant', 'seller'],
   invoices:  ['admin', 'accountant', 'seller'],
   stock:     ['admin', 'accountant', 'seller'],
-  customers: ['admin', 'accountant'],
-  customer:  ['admin', 'accountant'],
+  /* البائع بيدخل على العملاء وسندات القبض عشان يقدر يسدد دفعة ويطبع إيصالها لو المدير مش موجود */
+  customers: ['admin', 'accountant', 'seller'],
+  customer:  ['admin', 'accountant', 'seller'],
   expenses:  ['admin', 'accountant'],
-  receipts:  ['admin', 'accountant'],
+  receipts:  ['admin', 'accountant', 'seller'],
   vouchers:  ['admin', 'accountant'],
   profit:    ['admin', 'accountant'],
   credit:    ['admin', 'accountant'],
@@ -1088,7 +1091,11 @@ const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout'
   'newInvoice', 'setType', 'setMode', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
   'prodNew', 'prodEdit', 'prodSave', 'prodColorAdd', 'prodColorDel', 'custNew', 'custNewInv', 'custSave', 'setStockTab',
   'custPick', 'pickCust', 'prodPick', 'pickProd', 'pickVar', 'pickBack', 'prodColorAdd', 'prodColorDel', 'varNew', 'varEdit',
-  'themeToggle'];
+  'themeToggle', 'printPay', 'printPayA4',
+  /* تسجيل دفعة على حساب عميل وطبع إيصالها — مسموح للبائع */
+  'payNew', 'paySave', 'recvNew', 'recvPick', 'openCust',
+  /* كاش بداية الدرج: البائع كمان بيكتبه أول اليوم */
+  'dayStartSave'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
   return SELLER_ACTS.indexOf(act) >= 0;
@@ -1126,7 +1133,7 @@ function homeTilesHTML() {
 function blankDB() {
   return {
     v: 1, demo: false,
-    shop: { name: 'المنى للملابس', lowStock: 3, lastBackup: '', nextNum: 1, nextPurchase: 1 },
+    shop: { name: 'المنى للملابس', lowStock: 3, lastBackup: '', nextNum: 1, nextPurchase: 1, nextPayNum: 1 },
     products: [], customers: [], invoices: [], payments: [], expenses: [], revenues: [],
     suppliers: [], purchases: [], supPays: [], closes: []
   };
@@ -1140,6 +1147,8 @@ function fixDB(d) {
   });
   if (!out.shop.nextNum) out.shop.nextNum = out.invoices.length + 1;
   if (!out.shop.nextPurchase) out.shop.nextPurchase = out.purchases.length + 1;
+  /* رقم إيصال السداد الجاي — الإيصالات القديمة بتاخد أرقام ورا بعضها على تاريخها */
+  if (!out.shop.nextPayNum) out.shop.nextPayNum = (out.payments || []).length + 1;
   if (!Array.isArray(out.returns)) out.returns = [];
   if (!Array.isArray(out.closes)) out.closes = [];
   if (!out.users || typeof out.users !== 'object') out.users = { admin: '123', accountant: '123', seller: '123' };
@@ -1459,7 +1468,7 @@ const TABS = [
   { id: 'close', label: 'تقفيل اليوم', icon: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>' }
 ];
 
-const state = { closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
+const state = { viewInvId: null, closeDate: todayISO(), closeStart: '', closeCount: '', tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
 
 function go(tab, opts) {
   if (!canTab(tab)) { denied(); return; }
@@ -1500,7 +1509,11 @@ function render() {
   if (li && !li.getAttribute('src')) li.src = LOGO;
   const app = $('#app');
   let html;
-  if (state.tab === 'invoice') html = viewInvoice();
+  if (state.tab === 'invoice') {
+    const sv = state.viewInvId ? db.invoices.filter(x => x.id === state.viewInvId)[0] : null;
+    if (state.viewInvId && !sv) state.viewInvId = null;
+    html = sv ? viewSavedInvoice(sv) : viewInvoice();
+  }
   else if (state.tab === 'stock') html = viewStock();
   else if (state.tab === 'customers') html = viewCustomers();
   else if (state.tab === 'customer') html = viewCustomerDetail();
@@ -1518,8 +1531,20 @@ function render() {
   else if (state.tab === 'purchase') html = viewPurchase();
   else if (state.tab === 'settings') html = viewSettings();
   else html = viewHome();
+  /* تنبيه النسخة الاحتياطية: لو آخر نسخة بقالها ٧ أيام أو أكتر، بنفكّره في الرئيسية */
+  let bakWarn = '';
+  if (STORAGE_OK && state.tab === 'home' && db.products.length) {
+    const lb = db.shop.lastBackup || '';
+    const days = lb ? Math.floor((new Date(todayISO()) - new Date(lb)) / 86400000) : 999;
+    if (days >= 7) {
+      bakWarn = '<div class="banner" style="background:#fff8e6;color:#7a4b00"><div><b>خد نسخة احتياطية</b>' +
+        (lb ? 'آخر نسخة كانت من ' + days + ' يوم.' : 'لسه معملتش نسخة من بياناتك.') +
+        ' ضغطة واحدة وبتنزل ملف فيه كل حاجة، وترجعها في أي وقت.</div>' +
+        '<button class="btn sm primary" data-act="backupExport">نزّل نسخة</button></div>';
+    }
+  }
   const warn = STORAGE_OK ? '' : '<div class="banner" style="background:#fdeaea;color:#7f1d1d"><div><b>المتصفح ده مش بيحفظ البيانات</b>لو قفلت الصفحة هتضيع كل حاجة. افتح الملف في Chrome أو Edge، ومتفتحهوش في نافذة خاصة (Incognito). وخد نسخة احتياطية دلوقتي.</div></div>';
-  app.innerHTML = warn + html + footHTML();
+  app.innerHTML = warn + bakWarn + html + footHTML();
   if (state.tab === 'design' && state.dsnMode === 'free') freeLayout(app);
   if (state.tab === 'design' && state.dsnMode !== 'free') fitExtras(app);
 }
@@ -2040,7 +2065,7 @@ function invRow(i) {
   return '<div class="item tap" data-act="openInv" data-id="' + i.id + '">' +
     '<div class="main"><div class="t">' + esc(invName(i)) + ' ' +
     '<span class="pill ' + (i.type === 'cash' ? 'ok' : 'warn') + '">' + (i.type === 'cash' ? 'نقدي' : 'آجل') + '</span></div>' +
-    '<div class="s">فاتورة ' + i.num + ' • ' + dShort(i.date) + ' ' + dTime(i.date) + '</div></div>' +
+    '<div class="s">فاتورة ' + i.num + ' • ' + dShort(i.date) + ' ' + dTime(i.date) + (actorTxt(i) ? ' • ' + esc(actorTxt(i)) : '') + '</div></div>' +
     '<div class="end"><div class="amt n">' + money(i.total) + '</div>' +
     (rem > 0 ? '<div class="mini bad-text n">باقي ' + money(rem) + '</div>' : '') + '</div></div>';
 }
@@ -2052,17 +2077,29 @@ function invRow(i) {
    ────────────────────────────────────────────────────────────────── */
 function draft() {
   if (!state.inv) {
-    state.inv = { type: 'cash', mode: 'retail', customerId: '', pay: 'cash', items: [], paid: '', note: '', search: '', date: todayISO() };
+    state.inv = { type: 'cash', mode: 'retail', customerId: '', pay: 'cash', items: [], paid: '', note: '', search: '', date: todayISO(),
+      /* الخصم: مبلغ أو نسبة + سبب داخلي مش بيطبع */
+      disc: '', discPct: '', discMode: 'amount', discReason: '' };
   }
   return state.inv;
 }
+/* حساب الفاتورة اللي على الشاشة: إجمالي الأصناف ← الخصم ← المطلوب.
+   الخصم يا مبلغ ثابت يا نسبة من إجمالي الأصناف، ومش بيزيد عن الإجمالي. */
 function calcDraft() {
   const it = draft();
   const sub = it.items.reduce((s, l) => s + l.price * l.qty, 0);
-  const total = sub;
+  let disc = 0;
+  if (it.discMode === 'pct') {
+    const pct = Math.min(100, Math.max(0, Number(it.discPct) || 0));
+    disc = Math.round(sub * pct / 100);
+  } else {
+    disc = Math.max(0, P(it.disc));
+  }
+  disc = Math.min(disc, sub);
+  const total = sub - disc;
   const paid = it.type === 'cash' ? total : Math.min(P(it.paid), total);
   const rem = it.type === 'cash' ? 0 : total - paid;
-  return { sub, total, paid, rem };
+  return { sub, disc, total, paid, rem };
 }
 /* نص البحث في نافذتي الاختيار — بيتفضل فاضي كل مرة بتفتح */
 let CUSTQ = '', PRODQ = '', PICKPID = '';
@@ -2253,6 +2290,9 @@ function invBarHTML() {
   h += '<div class="ib"><label>رقم الفاتورة</label><div class="ib-v n">' + num + '</div></div>';
   h += '<div class="ib"><label>التاريخ</label><input type="date" data-inp="invDate" value="' + esc(it.date) + '"></div>';
   h += '<div class="ib"><label>الوقت</label><div class="ib-v n">' + String(nowLocal()).slice(11, 16) + '</div></div>';
+  /* زرار X: يشيل الفاتورة اللي على الشاشة ويرجّع فاتورة جديدة فاضية */
+  h += '<div class="ib" style="flex:0 0 auto"><label>&nbsp;</label>' +
+    '<button class="btn sm" data-act="invClear" title="شيل الفاتورة وابدأ واحدة جديدة" aria-label="شيل الفاتورة" style="width:40px;height:34px;padding:0;font-size:17px;line-height:1">✕</button></div>';
   h += '<div class="ib"><label>المدفوع' + (it.type === 'credit' ? ' (عربون)' : '') + '</label>' +
     (it.type === 'credit'
       ? '<input class="n" inputmode="decimal" data-inp="paid" value="' + esc(it.paid) + '" placeholder="0">'
@@ -2288,12 +2328,93 @@ function invTotalsHTML() {
   h += '<div class="if"><span>الأصناف</span><b class="n" id="cartCount">' + arCount(it.items.length, 'صنف واحد', 'صنفين', 'أصناف', 'صنف') + '</b></div>';
   h += '<div class="if"><span>القطع</span><b class="n">' + pieces + '</b></div>';
   h += '<div class="if"><span>إجمالي الأصناف</span><b class="n">' + egp(c.sub) + '</b></div>';
+  if (c.disc > 0) {
+    h += '<div class="if"><span>خصم' + (it.discMode === 'pct' && Number(it.discPct) > 0 ? ' (' + Number(it.discPct) + '%)' : '') + '</span><b class="n bad-text">− ' + egp(c.disc) + '</b></div>';
+  }
   if (it.type === 'credit' && it.customerId && canTab('customers')) {
     h += '<div class="if"><span>عليه دلوقتي</span><b class="n">' + egp(custBalance(it.customerId)) + '</b></div>';
   }
   if (it.type === 'credit') h += '<div class="if"><span>الباقي على العميل</span><b class="n bad-text">' + egp(c.rem) + '</b></div>';
   h += '<div class="if grand"><span>المطلوب</span><b class="n">' + egp(c.total) + '</b></div>';
   return h + '</div>';
+}
+
+/* الفاتورة المحفوظة بتفضل معروضة على الشاشة بعد الحفظ — للقراءة بس، وفيها الطباعة */
+function viewSavedInvoice(i) {
+  const c = i.customerId ? findCust(i.customerId) : null;
+  const sub = invSub(i);
+  const bal = c ? custBalance(c.id) : 0;
+  const rows = (i.items || []).map(l => {
+    const meta = [l.size, l.color].filter(Boolean).join(' • ');
+    return `<tr>
+      <td class="c-item">${esc(l.name)}${meta ? `<div class="mob-desc">${esc(meta)}</div>` : ''}</td>
+      <td class="c-desc">${meta ? esc(meta) : '—'}</td>
+      <td class="c-num">${l.qty}</td>
+      <td class="c-num">${money(l.price)}</td>
+      <td class="c-num"><b>${money(l.price * l.qty)}</b></td>
+    </tr>`;
+  }).join('');
+  let h = '<div class="inv-sheet">';
+  h += '<div class="banner" style="background:#e8f5ec;color:#1b7f4b"><div><b>الفاتورة اتحفظت — رقم ' + i.num + '</b>' + (actorTxt(i) ? 'اتحفظت بواسطة ' + esc(actorTxt(i)) + '. ' : '') +
+    'الأصناف اتخصمت من المخزون، والحساب اتحدّث. الفاتورة تحت زي ما هي، وتقدر تطبعها دلوقتي أو ترجع لها من «كل الفواتير».</div></div>';
+  h += '<div class="inv-bar">' +
+    '<div class="ib wide"><label>العميل</label><div class="ib-v">' + esc(c ? c.name : 'عميل نقدي') + '</div></div>' +
+    '<div class="ib"><label>رقم الفاتورة</label><div class="ib-v n">' + i.num + '</div></div>' +
+    '<div class="ib"><label>نوع الفاتورة</label><div class="ib-v">' + (i.type === 'cash' ? 'نقدي' : 'آجل') + '</div></div>' +
+    '<div class="ib"><label>نوع السعر</label><div class="ib-v">' + modeName(i.mode) + '</div></div>' +
+    '<div class="ib"><label>طريقة الدفع</label><div class="ib-v">' + payName(i.pay) + '</div></div>' +
+    '<div class="ib"><label>التاريخ</label><div class="ib-v n">' + dShort(i.date) + ' ' + dTime(i.date) + '</div></div>' +
+    '<div class="ib"><label>المدفوع</label><div class="ib-v n">' + egp(i.paid || 0) + '</div></div>' +
+    '</div>';
+  h += '<div class="inv-table-wrap"><table class="entry-table"><thead><tr>' +
+    '<th class="c-name">اسم الصنف</th><th class="c-unit">الوصف</th><th class="c-qty">الكمية</th>' +
+    '<th class="c-price">السعر</th><th class="c-val">القيمة</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  h += '<div class="inv-foot">' +
+    '<div class="if"><span>الأصناف</span><b class="n">' + arCount((i.items || []).length, 'صنف واحد', 'صنفين', 'أصناف', 'صنف') + '</b></div>' +
+    '<div class="if"><span>إجمالي الأصناف</span><b class="n">' + egp(sub) + '</b></div>' +
+    (i.disc > 0 ? '<div class="if"><span>خصم' + (i.discPct ? ' (' + i.discPct + '%)' : '') + '</span><b class="n bad-text">− ' + egp(i.disc) + '</b></div>' : '') +
+    (i.type === 'credit' ? '<div class="if"><span>الباقي على العميل</span><b class="n bad-text">' + egp(invRemain(i)) + '</b></div>' : '') +
+    '<div class="if grand"><span>الإجمالي</span><b class="n">' + egp(i.total) + '</b></div>' +
+    '</div>';
+  if (c && canTab('customers')) {
+    h += '<div class="card" style="box-shadow:none;background:#f8fafc;margin:10px 0">' +
+      '<div class="kv"><span>حساب ' + esc(c.name) + ' دلوقتي</span><span class="n">' + (bal > 0 ? 'عليه ' + money(bal) : bal < 0 ? 'ليه ' + money(-bal) : 'مسدد بالكامل') + '</span></div>' +
+      '</div>';
+  }
+  if (i.discReason) h += '<div class="hint" style="background:#fdf6e3;color:#8a5a00;padding:6px 8px;border-radius:8px;margin-bottom:8px"><b>سبب الخصم (داخلي):</b> ' + esc(i.discReason) + '</div>';
+  h += '<div class="inv-actions">' +
+    '<button class="btn primary" data-act="printInv" data-id="' + i.id + '">طباعة ريسيت</button>' +
+    '<button class="btn sm" data-act="printInvA4" data-id="' + i.id + '">A4</button>' +
+    '<button class="btn" data-act="newInvoice" data-type="' + i.type + '">فاتورة جديدة</button>' +
+    '<button class="btn sm" data-act="go" data-tab="invoices">كل الفواتير</button>' +
+    
+    /* ✕ على الفاتورة المحفوظة: بتشيلها من الشاشة على طول (مفيش تحذير لأنها محفوظة) وبتفتح فاتورة جديدة */
+    '<button class="btn sm" data-act="invClear" title="شيل الفاتورة وابدأ واحدة جديدة" aria-label="شيل الفاتورة" style="width:40px;height:34px;padding:0;font-size:17px;line-height:1">✕</button>' +'</div>';
+  h += '</div>';
+  return h;
+}
+/* هل فيه حاجة على الشاشة لسه ما اتحفظتش؟ */
+function invDirty() {
+  const it = state.inv;
+  if (!it) return false;
+  if ((it.items || []).length) return true;
+  if (it.customerId) return true;
+  if (String(it.paid || '').trim() !== '') return true;
+  if (String(it.note || '').trim() !== '') return true;
+  if (String(it.disc || '').trim() !== '' && P(it.disc) > 0) return true;
+  if (String(it.discPct || '').trim() !== '' && Number(it.discPct) > 0) return true;
+  if (String(it.discReason || '').trim() !== '') return true;
+  return false;
+}
+/* زرار X: تحذير لو فيه حاجة مش محفوظة، وإلا يشيل على طول */
+function invClear() {
+  if (state.viewInvId) { state.viewInvId = null; state.inv = null; render(); toast('فاتورة جديدة'); return; }
+  if (!invDirty()) { state.inv = null; render(); return; }
+  confirmBox('الفاتورة مش محفوظة، متأكد إنك عايز تشيلها؟', 'شيلها', true).then(ok => {
+    if (!ok) return;
+    state.inv = null; state.viewInvId = null; render(); toast('فاتورة جديدة');
+  });
 }
 
 function viewInvoice() {
@@ -2304,6 +2425,20 @@ function viewInvoice() {
     '<th class="c-name">اسم الصنف</th><th class="c-unit">الوحدة</th><th class="c-qty">الكمية</th>' +
     '<th class="c-price">السعر</th><th class="c-val">القيمة</th><th class="c-del"></th>' +
     '</tr></thead><tbody id="cartBox">' + invTableHTML() + '</tbody></table></div>';
+  h += '<div class="inv-disc" style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#f8fafc">' +
+    '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">' +
+    '<span class="mini" style="font-weight:800">خصم</span>' +
+    '<div class="seg sm" style="margin:0">' +
+      '<button class="' + (it.discMode === 'pct' ? '' : 'on') + '" data-act="discMode" data-v="amount">مبلغ</button>' +
+      '<button class="' + (it.discMode === 'pct' ? 'on' : '') + '" data-act="discMode" data-v="pct">نسبة %</button>' +
+    '</div>' +
+    (it.discMode === 'pct'
+      ? '<input class="n" inputmode="decimal" data-inp="discPct" value="' + esc(it.discPct) + '" placeholder="0" style="width:72px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit">'
+      : '<input class="n" inputmode="decimal" data-inp="disc" value="' + esc(it.disc) + '" placeholder="0" style="width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit">') +
+    '<span class="mini" id="discChip" style="font-weight:800;color:#b02a24">' + (c.disc > 0 ? '− ' + egp(c.disc) : '') + '</span>' +
+    '</div>' +
+    '<input data-inp="discReason" value="' + esc(it.discReason) + '" placeholder="سبب الخصم (داخلي — مش بيطبع)" style="width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13px">' +
+    '</div>';
   h += '<div id="totalsBox">' + invTotalsHTML() + '</div>';
   h += '<div class="inv-actions">' +
     '<input data-inp="note" value="' + esc(it.note) + '" placeholder="ملاحظات على الفاتورة (اختياري) — مثال: هيرجع يستبدل مقاس">' +
@@ -2319,6 +2454,8 @@ function viewInvoice() {
 }
 
 function addLine(pid) {
+  /* لو كانت فاتورة محفوظة معروضة على الشاشة، أول صنف جديد بيفتح فاتورة جديدة بدل ما يتضاف للي اتحفظت */
+  if (state.viewInvId) state.viewInvId = null;
   const it = draft(), p = findProd(pid);
   if (!p) { toast('الصنف مش موجود'); return; }
   const line = it.items.filter(l => l.pid === pid)[0];
@@ -2368,15 +2505,22 @@ function saveInvoice() {
     id: uid(), num: num, type: it.type, mode: it.mode || 'retail',
     customerId: it.customerId,
     items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
-    tax: 0, pay: it.pay || 'cash', total: c.total, paid: c.paid, note: it.note || '', date: when
+    tax: 0, pay: it.pay || 'cash', total: c.total, paid: c.paid, note: it.note || '', date: when,
+    /* الخصم وسببه: بيتحفظوا جوه الفاتورة، السبب داخلي ومش بيطبع */
+    disc: c.disc || 0, discPct: it.discMode === 'pct' ? (Number(it.discPct) || 0) : 0, discMode: it.discMode || 'amount',
+    discReason: it.discReason || ''
   };
+  Object.assign(inv, actorStamp());
   inv.items.forEach(l => { const p = findProd(l.pid); if (p) p.qty -= l.qty; });
   db.invoices.push(inv);
   db.shop.nextNum = num + 1;
   if (!save()) return failSave();
+  /* الفاتورة بتفضل ظاهرة على الشاشة بعد الحفظ (بنفس أصنافها وأرقامها) عشان يشوف الحساب ويطبعها على طول */
   state.inv = null;
+  state.viewInvId = inv.id;
   render();
-  invSavedModal(inv);
+  window.scrollTo(0, 0);
+  toast('اتحفظت — فاتورة رقم ' + inv.num, 'ok');
 }
 
 function invSavedModal(inv) {
@@ -2423,13 +2567,15 @@ function invDetailModal(id) {
     </tr>`;
   }).join('');
   openModal('فاتورة رقم ' + i.num,
-    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${modeName(i.mode)} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''}${i.byName ? ' • بواسطة ' + esc(i.byName) : ''}</div>
+    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${modeName(i.mode)} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''}${actorTxt(i) ? ' • بواسطة ' + esc(actorTxt(i)) : ''}</div>
     <table class="inv-table">
       <thead><tr><th class="c-item">الصنف</th><th class="c-desc">الوصف</th><th class="c-num">الكمية</th><th class="c-num">سعر الوحدة</th><th class="c-num">الإجمالي</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="inv-totals">
       ${tax > 0 ? `<div class="r"><span>الضريبة</span><span class="n">${money(tax)}</span></div>` : ''}
+      ${i.disc > 0 ? `<div class="r"><span>إجمالي الأصناف</span><span class="n">${money(sub)}</span></div>
+      <div class="r"><span>خصم${i.discPct ? ' (' + i.discPct + '%)' : ''}</span><span class="n bad-text">− ${money(i.disc)}</span></div>` : ''}
       <div class="r grand"><span>إجمالي الفاتورة</span><span class="n">${money(i.total)}</span></div>
       ${i.type === 'credit' ? `<div class="r"><span>المدفوع منها</span><span class="n">${money(i.paid || 0)}</span></div>
       <div class="r"><span>الباقي منها</span><span class="n">${money(invRemain(i))}</span></div>` : ''}
@@ -2440,6 +2586,7 @@ function invDetailModal(id) {
       <div class="r grand"><span>الرصيد الحالي</span><span class="n">${money(custBalance(c.id))}</span></div>
     </div>` : ''}
     ${i.note ? `<div class="hint" style="margin-top:6px">ملاحظات: ${esc(i.note)}</div>` : ''}
+    ${i.discReason ? `<div class="hint" style="margin-top:6px;background:#fdf6e3;color:#8a5a00;padding:6px 8px;border-radius:8px"><b>سبب الخصم (داخلي):</b> ${esc(i.discReason)}</div>` : ''}
     <div class="btn-row mt8">
       <button class="btn primary" data-act="printInv" data-id="${i.id}">طباعة ريسيت</button><button class="btn sm" data-act="printInvA4" data-id="${i.id}">A4</button>
       ${canTab('returns') ? `<button class="btn" data-act="retFormOpen" data-id="${i.id}">إرجاع من الفاتورة</button>
@@ -2573,6 +2720,8 @@ function receiptHTML(i, dIn) {
     ${items}
     <div class="r-line"></div>
     ${tax > 0 ? `<div class="r-row"><span class="k">الضريبة</span><b class="n">${money(tax)}</b></div>` : ''}
+    ${i.disc > 0 ? `<div class="r-row"><span class="k">إجمالي الأصناف</span><b class="n">${money(invSub(i))}</b></div>
+    <div class="r-row"><span class="k">خصم${i.discPct ? ' (' + i.discPct + '%)' : ''}</span><b class="n">− ${money(i.disc)}</b></div>` : ''}
     <div class="r-row big r-total"><span class="k">الإجمالي</span><b class="n">${money(i.total)} ج.م</b></div>
     <div class="r-row"><span class="k">المدفوع</span><b class="n">${money(paid)}</b></div>
     <div class="r-row"><span class="k">الباقي</span><b class="n">${money(rem)}</b></div>
@@ -2595,7 +2744,9 @@ function draftInvoiceObj() {
     customerId: it.customerId || '', pay: it.pay || 'cash',
     items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
     tax: 0, total: c.total, paid: c.paid,
-    note: it.note || '', date: (it.date && it.date !== todayISO()) ? it.date + 'T12:00' : nowLocal()
+    note: it.note || '', date: (it.date && it.date !== todayISO()) ? it.date + 'T12:00' : nowLocal(),
+    disc: c.disc || 0, discPct: it.discMode === 'pct' ? (Number(it.discPct) || 0) : 0, discMode: it.discMode || 'amount',
+    discReason: it.discReason || ''
   };
 }
 function printDraft() {
@@ -2702,6 +2853,8 @@ function printInvoiceA4(id) {
     </table>
     <div class="inv-totals">
       ${tax > 0 ? `<div class="r"><span>الضريبة</span><span><span class="n">${money(tax)}</span> ج.م</span></div>` : ''}
+      ${i.disc > 0 ? `<div class="r"><span>إجمالي الأصناف</span><span><span class="n">${money(sub)}</span> ج.م</span></div>
+      <div class="r"><span>خصم${i.discPct ? ' (' + i.discPct + '%)' : ''}</span><span><span class="n">− ${money(i.disc)}</span> ج.م</span></div>` : ''}
       <div class="r grand"><span>إجمالي الفاتورة</span><span><span class="n">${money(i.total)}</span> ج.م</span></div>
       ${i.type === 'credit' ? `<div class="r"><span>المدفوع منها</span><span><span class="n">${money(i.paid || 0)}</span> ج.م</span></div>
       <div class="r"><span>الباقي منها</span><span><span class="n">${money(invRemain(i))}</span> ج.م</span></div>` : ''}
@@ -2737,7 +2890,7 @@ function stockListHTML(list) {
       <div class="item">
         <div class="main">
           <div class="t">${esc(p.name)}</div>
-          <div class="s">${cols.length ? 'ألوان: ' + esc(cols.join(' / ')) + ' • ' : ''}${sizes.length ? 'مقاسات: ' + esc(sizes.join(' / ')) + ' • ' : ''}قطاعي <b class="n">${money(pRetail(p))}</b> • جملة <b class="n">${money(pWhole(p))}</b> • شراء <b class="n">${money(p.buy)}</b></div>
+          <div class="s">${cols.length ? 'ألوان: ' + esc(cols.join(' / ')) + ' • ' : ''}${sizes.length ? 'مقاسات: ' + esc(sizes.join(' / ')) + ' • ' : ''}قطاعي <b class="n">${money(pRetail(p))}</b> • جملة <b class="n">${money(pWhole(p))}</b> • شراء <b class="n">${money(p.buy)}</b>${actorTxt(p) ? ' • آخر تعديل: ' + esc(actorTxt(p)) : ''}</div>
         </div>
         <div class="end" style="display:flex;align-items:center;gap:6px">
           <span class="pill ${tot <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${tot <= 0 ? 'خلص' : tot + ' قطعة'}</span>
@@ -2942,6 +3095,8 @@ function prodSave(id) {
     db.products.push(p);
   }
   p.name = name; p.unit = unit; p.buy = buy; p.sell = sell || sellW; p.sellW = sellW;
+  /* مين آخر واحد عدّل الصنف وامتى */
+  Object.assign(p, actorStamp()); p.updatedAt = nowLocal();
   p.sizes = f.sizes.slice();
   if (!Array.isArray(p.variants)) p.variants = [];
   const keep = [];
@@ -3065,9 +3220,10 @@ function viewCustomerDetail() {
       const p = r.pay;
       return `<div class="item">
         <div class="main"><div class="t"><span class="pill ok">دفعة</span></div>
-        <div class="s">${dShort(p.date)} ${dTime(p.date)}${p.note ? ' • ' + esc(p.note) : ''}</div></div>
+        <div class="s">${dShort(p.date)} ${dTime(p.date)}${p.note ? ' • ' + esc(p.note) : ''}${actorTxt(p) ? ' • ' + esc(actorTxt(p)) : ''}</div></div>
         <div class="end" style="display:flex;align-items:center;gap:6px">
           <div class="amt n ok-text">+ ${money(p.amount)}</div>
+          <button class="btn sm" data-act="printPay" data-id="${p.id}">إيصال</button>
           <button class="del-btn" data-act="payDel" data-id="${p.id}" aria-label="حذف">×</button>
         </div></div>`;
     }).join('') + '</div>';
@@ -3153,10 +3309,120 @@ function paySave(cid) {
   const date = $('#payDate').value || todayISO();
   const note = ($('#payNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
-  db.payments.push({ id: uid(), customerId: cid, amount: amt, pay: ($('#payMethod') || {}).value || 'cash', date: date + 'T12:00', note: note });
+  /* كل دفعة بتاخد رقم إيصال، عشان ينفع يطبعه أو يرجعه يطبعه تاني بعدين */
+  const num = db.shop.nextPayNum || ((db.payments || []).length + 1);
+  /* لو الدفعة النهارده بنسجل الوقت الحقيقي (بيبان في الإيصال)، ولو تاريخ قديم بنسجل نص اليوم */
+  const stamp = date === todayISO() ? nowLocal() : date + 'T12:00';
+  const p = { id: uid(), num: num, customerId: cid, amount: amt, pay: ($('#payMethod') || {}).value || 'cash',
+    date: stamp, note: note };
+  Object.assign(p, actorStamp());
+  db.payments.push(p);
+  db.shop.nextPayNum = num + 1;
   if (!save()) return failSave();
-  closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
+  render();
+  paySavedModal(p);
 }
+/* ────────────────────────────────────────────────────────────────────
+   القسم: إيصال سداد دفعة
+   إيه اللي بيحصل هنا: كل دفعة على حساب عميل ليها رقم إيصال، وينفع تطبعها 80 مم أو A4،
+   وترجع تفتحها وتطبعها تاني من سندات القبض أو من حساب العميل.
+   المديونية «قبل» و«بعد» بتتحسب من فواتير الآجل ودفعات العميل لحد تاريخ الدفعة نفسها.
+   مفيش أي خصم ولا ملاحظات داخلية بتظهر في الإيصال.
+   الدوال: payBeforeAfter ، payReceiptHTML ، payA4HTML ، paySavedModal ، printPay80 ، printPayA4
+   ────────────────────────────────────────────────────────────────── */
+function payBeforeAfter(p) {
+  const cid = p.customerId;
+  /* بنقارن باليوم مش بالثانية: الدفعة بتتسجل بتاريخ يوم، والفاتورة ممكن تكون بعد الظهر */
+  const t = String(p.date).slice(0, 10);
+  let inv = 0;
+  db.invoices.forEach(i => {
+    if (i.customerId !== cid) return;
+    if (String(i.date).slice(0, 10) > t) return;
+    if (i.type !== 'credit') return;
+    inv += i.total - (i.paid || 0);
+  });
+  let pays = 0;
+  db.payments.forEach(q => {
+    if (q.customerId !== cid) return;
+    if (String(q.date).slice(0, 10) > t) return;
+    if (q.id === p.id) return;
+    pays += q.amount;
+  });
+  const before = inv - pays;
+  return { before: before, after: before - p.amount };
+}
+function payReceiptHTML(p) {
+  const c = findCust(p.customerId);
+  const ba = payBeforeAfter(p);
+  const row = (k, v, bold) => `<div class="r-row${bold ? ' big' : ''}"><span class="k">${esc(k)}</span><b class="n">${v}</b></div>`;
+  return `<div class="print-sheet receipt rc rc-a rs-m" style="padding-bottom:6mm">
+    <div class="r-head"><div class="r-shop">${esc(db.shop.name)}</div><div class="r-en">ELMONA</div><div class="r-foot" style="margin:2px 0 0">إيصال سداد دفعة</div></div>
+    <div class="r-line"></div>
+    ${row('إيصال رقم', p.num || '—')}
+    ${row('التاريخ', dShort(p.date) + ' ' + dTime(p.date))}
+    ${row('العميل', esc(c ? c.name : 'عميل محذوف'))}
+    <div class="r-line"></div>
+    ${row('المديونية قبل الدفعة', money(ba.before))}
+    ${row('المبلغ المدفوع', money(p.amount), true)}
+    ${row('طريقة الدفع', payName(p.pay))}
+    ${row('المتبقي بعد الدفعة', money(ba.after), true)}
+    <div class="r-line"></div>
+    <div class="r-foot">${actorTxt(p) ? 'سجّلها: ' + esc(actorTxt(p)) : esc(db.shop.name)}</div>
+  </div>`;
+}
+function payA4HTML(p) {
+  const c = findCust(p.customerId);
+  const ba = payBeforeAfter(p);
+  const row = (k, v, b) => `<tr><td>${esc(k)}</td><td${b ? ' style="font-weight:800"' : ''}>${v}</td></tr>`;
+  return `<div class="print-sheet">
+    <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>إيصال سداد دفعة</div></div></div>
+      <div style="text-align:left"><div>إيصال رقم ${p.num || '—'}</div><div>${dShort(p.date)} ${dTime(p.date)}</div>${actorTxt(p) ? '<div>' + esc(actorTxt(p)) + '</div>' : ''}</div></div>
+    <table>
+      <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
+      ${row('العميل', esc(c ? c.name : 'عميل محذوف'))}
+      ${row('المديونية قبل الدفعة', money(ba.before))}
+      ${row('المبلغ المدفوع', money(p.amount), true)}
+      ${row('طريقة الدفع', payName(p.pay))}
+      ${row('المتبقي بعد الدفعة', money(ba.after), true)}
+    </table>
+    <div class="foot">${esc(db.shop.name)} • ELMONA • طُبع ${dShort(todayISO())}</div>
+  </div>`;
+}
+function printPay80(id) {
+  const p = db.payments.filter(x => x.id === id)[0];
+  if (!p) return;
+  printSheet80(payReceiptHTML(p), 'إيصال ' + (p.num || ''));
+}
+function printPayA4(id) {
+  const p = db.payments.filter(x => x.id === id)[0];
+  if (!p) return;
+  $('#printArea').innerHTML = payA4HTML(p);
+  setPageSize('@page{size:A4; margin:0}');
+  document.documentElement.classList.remove('p80');
+  setTimeout(() => { try { window.print(); } catch (e) { } }, 60);
+}
+/* بعد تسجيل الدفعة: ملخص + طباعة الإيصال على طول */
+function paySavedModal(p) {
+  const c = findCust(p.customerId);
+  const ba = payBeforeAfter(p);
+  openModal('تم تسجيل الدفعة',
+    `<div class="center" style="margin-bottom:8px">
+      <div style="font-size:18px;font-weight:800">إيصال رقم ${p.num}</div>
+      <div class="mini">${esc(c ? c.name : '')} • ${dShort(p.date)}</div>
+    </div>
+    <div class="card" style="box-shadow:none;background:#f8fafc;margin:0 0 12px">
+      <div class="kv"><span>المبلغ المدفوع</span><span class="n">${egp(p.amount)}</span></div>
+      <div class="kv"><span>طريقة الدفع</span><span>${payName(p.pay)}</span></div>
+      <div class="kv"><span>المديونية قبل الدفعة</span><span class="n">${egp(ba.before)}</span></div>
+      <div class="kv"><span>المتبقي بعد الدفعة</span><span class="n">${egp(ba.after)}</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" data-act="printPay" data-id="${p.id}">طباعة إيصال 80 مم</button>
+      <button class="btn sm" data-act="printPayA4" data-id="${p.id}">A4</button>
+    </div>
+    <button class="btn block mt8" data-act="closeModal">تمام</button>`);
+}
+
 function payDel(id) {
   confirmBox('هتمسح الدفعة دي؟', 'امسح', true).then(ok => {
     if (!ok) return;
@@ -3212,7 +3478,7 @@ function expModal() {
 function expSave() {
   const cat = $('#eCat').value, amt = P($('#eAmt').value), date = $('#eDate').value || todayISO(), note = ($('#eNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
-  db.expenses.push({ id: uid(), cat: cat, amount: amt, date: date + 'T12:00', note: note });
+  db.expenses.push(Object.assign({ id: uid(), cat: cat, amount: amt, date: date + 'T12:00', note: note }, actorStamp()));
   state.expMonth = date.slice(0, 7);
   if (!save()) return failSave();
   closeModal(); render(); toast('تم تسجيل المصروف', 'ok');
@@ -3230,7 +3496,7 @@ function revSave() {
   const src = ($('#rSrc').value || '').trim(), amt = P($('#rAmt').value), date = $('#rDate').value || todayISO(), note = ($('#rNote').value || '').trim();
   if (!src) { toast('اكتب البيان', 'bad'); return; }
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
-  db.revenues.push({ id: uid(), source: src, amount: amt, date: date + 'T12:00', note: note });
+  db.revenues.push(Object.assign({ id: uid(), source: src, amount: amt, date: date + 'T12:00', note: note }, actorStamp()));
   state.expMonth = date.slice(0, 7);
   if (!save()) return failSave();
   closeModal(); render(); toast('تم تسجيل الإيراد', 'ok');
@@ -3384,7 +3650,7 @@ function supPaySave(id) {
   const date = $('#spDate').value || todayISO();
   const note = ($('#spNote').value || '').trim();
   if (amt <= 0) { toast('اكتب المبلغ', 'bad'); return; }
-  db.supPays.push({ id: uid(), supplierId: id, amount: amt, pay: ($('#spMethod') || {}).value || 'cash', date: date + 'T12:00', note: note });
+  db.supPays.push(Object.assign({ id: uid(), supplierId: id, amount: amt, pay: ($('#spMethod') || {}).value || 'cash', date: date + 'T12:00', note: note }, actorStamp()));
   if (!save()) return failSave();
   closeModal(); render(); toast('تم تسجيل الدفعة', 'ok');
 }
@@ -3918,6 +4184,26 @@ function closeSumHTML(date) {
    ملف البيانات، وبنجيب الحالة أول ما البرنامج يفتح. الزرار في الشريط العلوي جنب الترس.
    الدوال: themeGet ، themeApply ، themeToggle
    ────────────────────────────────────────────────────────────────── */
+/* ────────────────────────────────────────────────────────────────────
+   القسم: مين عمل الحركة
+   إيه اللي بيحصل هنا: كل حركة (فاتورة، مرتجع، دفعة، خصم، تقفيل، تعديل مخزون)
+   بيتسجل عليها الدور اللي عملها (مدير/محاسب/بائع) والاسم لو موجود، وبتظهر في القوايم والتفاصيل.
+   الدوال: actorStamp ، roleName ، actorTxt
+   ────────────────────────────────────────────────────────────────── */
+function roleName(id) { return (ROLES[id] && ROLES[id].name) || ''; }
+/* بصمة اللي بيعمل الحركة دلوقتي — بتتحفظ جوه السجل نفسه مش في الجلسة */
+function actorStamp() {
+  return { byRole: (SESSION && SESSION.role) || '', byName: (SESSION && SESSION.name) || '' };
+}
+/* نص جاهز للعرض: «البائع» أو «مدير النظام — مصطفى» */
+function actorTxt(o) {
+  if (!o) return '';
+  const r = roleName(o.byRole) || '';
+  const n = o.byName || '';
+  if (r && n && n !== r) return r + ' — ' + n;
+  return r || n;
+}
+
 const THEME_KEY = 'elmona_theme';
 const ICON_MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 const ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
@@ -3966,14 +4252,25 @@ function dayStartModal(edit) {
   const cur = dayStartToday();
   const def = cur != null ? cur : (db.dayStart ? db.dayStart.amount : lastCountedCash());
   const last = lastCountedCash();
-  openModal(edit ? 'تعديل كاش بداية اليوم' : 'كاش بداية اليوم',
-    '<div class="hint" style="margin-bottom:10px">اكتب الكاش اللي في الدرج أول اليوم (الفكة والبداية). البرنامج هيحسب عليه الدرج في تقفيل ' + dShort(todayISO()) + '.</div>' +
+  /* أول فتح في اليوم = بوابة: مفيش إغلاق ومفيش «بعدين»، لازم يكتب المبلغ ولو صفر.
+     لو المستخدم فتحها بنفسه من التقفيل (تعديل) بتبقى عادية فيها إلغاء. */
+  const gate = !edit;
+  openModal(gate ? 'كاش بداية الدرج' : 'تعديل كاش بداية اليوم',
+    '<div class="hint" style="margin-bottom:10px">' + (gate ? 'قبل ما تبدأ شغل النهارده، اكتب الكاش اللي في الدرج أول اليوم (الفكة والبداية). ' : '') +
+    'البرنامج هيحسب عليه الدرج في تقفيل ' + dShort(todayISO()) + '.</div>' +
     '<div class="field"><label>كاش بداية اليوم (ج.م)</label><input class="n" id="dsAmt" inputmode="decimal" value="' + (def ? (def / 100).toFixed(2) : '') + '" placeholder="0"></div>' +
-    '<div class="hint">' + (last ? 'آخر كاش عدّه في تقفيل سابق: ' + money(last) + ' — تقدر تغيّره.' : 'مفيش تقفيل سابق لسه، اكتب اللي في الدرج.') + '</div>' +
-    '<div class="btn-row mt8"><button class="btn primary" data-act="dayStartSave">حفظ</button>' +
-    '<button class="btn" data-act="dayStartLater">بعدين</button></div>');
+    '<div class="hint">' + (last ? 'آخر كاش عدّه في تقفيل سابق: ' + money(last) + ' — تقدر تغيّره.' : 'مفيش تقفيل سابق لسه، اكتب اللي في الدرج (أو صفر لو فاضي).') + '</div>' +
+    '<div class="btn-row mt8"><button class="btn primary' + (gate ? ' block lg' : '') + '" data-act="dayStartSave">' + (gate ? 'حفظ وابدأ الشغل' : 'حفظ') + '</button>' +
+    (gate ? '' : '<button class="btn" data-act="dayStartLater">إلغاء</button>') + '</div>');
+  if (gate) {
+    GATE_OPEN = true;
+    const x = document.querySelector('#modalRoot .x'); if (x) x.style.display = 'none';
+    const bd = document.querySelector('#modalRoot .backdrop'); if (bd) bd.setAttribute('data-act', '');
+  }
   setTimeout(() => { const el = $('#dsAmt'); if (el) { el.focus(); if (el.select) el.select(); } }, 90);
 }
+/* علم البوابة: طول ما هي مفتوحة مفيش إغلاق ولا تنقّل */
+let GATE_OPEN = false;
 function dayStartSave() {
   const el = $('#dsAmt');
   const raw = el ? String(el.value).trim() : '';
@@ -3984,18 +4281,22 @@ function dayStartSave() {
   db.dayStartAsked = todayISO();
   if (!save()) return failSave();
   state.closeStart = '';
+  GATE_OPEN = false;
   closeModal(); render();
   toast('تم حفظ كاش بداية اليوم: ' + money(amt), 'ok');
 }
 /* «بعدين»: بنسجل إننا سألنا النهارده عشان ما نزعجوش تاني، من غير ما نحفظ مبلغ */
 function dayStartLater() {
+  if (GATE_OPEN) return;
   db.dayStartAsked = todayISO();
   save();
   closeModal();
 }
-/* بتتنادى أول ما البرنامج يفتح وبعد تسجيل الدخول: أول مرة بس في اليوم، وللمدير بس */
+/* بتتنادى أول ما البرنامج يفتح وبعد تسجيل الدخول: أول مرة بس في اليوم.
+   للمدير والبائع — المحاسب مش بيشوفها خالص ومش بيتقفل عليه أي حاجة. */
 function dayStartCheck() {
-  if (!SESSION || !isAdmin()) return;
+  if (!SESSION) return;
+  if (myRole() === 'accountant') return;
   if (db.dayStartAsked === todayISO()) return;
   dayStartModal(false);
 }
@@ -4010,7 +4311,7 @@ function viewClose() {
     '<div class="mini" style="flex:1;text-align:left">' + (saved ? 'اليوم ده متقفل ومحفوظ' : 'لسه متقفلش — اكتب كاش البداية والكاش اللي عدّيته') + '</div></div></div>';
 
   if (saved) {
-    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + (saved.byName ? ' بواسطة ' + esc(saved.byName) : '') + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
+    h += '<div class="banner" style="background:#eef4fb;color:#1b4079"><div><b>اليوم ده متقفل ومحفوظ</b>اتحفظ ' + dShort(saved.at.slice(0, 10)) + ' الساعة ' + saved.at.slice(11, 16) + (actorTxt(saved) ? ' بواسطة ' + esc(actorTxt(saved)) : '') + '. الأرقام تحت هي أرقام ساعة التقفيل، ومش بتتغير.</div></div>';
     const drift = closeDrift(saved, cur);
     if (drift.length) {
       h += '<div class="banner" style="background:#fdf6e3;color:#8a5a00"><div><b>فيه حركة بعد التقفيل</b>' + esc(drift.join(' • ')) + '. الحركة دي مش داخلة في التقفيل المحفوظ — سجّل تقفيل تاني لما تحب، أو راجعها في التقارير.</div></div>';
@@ -4077,7 +4378,7 @@ function closeSave(date) {
   const expected = start + c.salesCash + c.collCash + c.rev - c.exp - c.retCash - c.supCash;
   const noteEl = $('#closeNote');
   const rec = {
-    id: uid(), date: date, at: nowLocal(), byName: (SESSION && SESSION.name) || '',
+    id: uid(), date: date, at: nowLocal(), byRole: (SESSION && SESSION.role) || '', byName: (SESSION && SESSION.name) || '',
     startCash: start, expected: expected, counted: counted, diff: counted - expected,
     sales: c.sales, retail: c.retail, whole: c.whole, cash: c.cash, credit: c.credit,
     collections: c.collections, exp: c.exp, retTotal: c.retTotal, retCash: c.retCash,
@@ -4138,7 +4439,7 @@ function closeReceiptHTML(c) {
     ${row('اللي عدّه', money(c.counted))}
     ${row('الفرق', diffTxt, true)}
     <div class="r-line"></div>
-    <div class="r-foot">${dShort(c.date)} ${String(c.at).slice(11, 16)}${c.byName ? ' • ' + esc(c.byName) : ''}</div>
+    <div class="r-foot">${dShort(c.date)} ${String(c.at).slice(11, 16)}${actorTxt(c) ? ' • ' + esc(actorTxt(c)) : ''}</div>
     ${c.note ? '<div class="r-foot">' + esc(c.note) + '</div>' : ''}
   </div>`;
 }
@@ -4152,7 +4453,7 @@ function closeA4HTML(c) {
   const dSupCash = c.supCash != null ? c.supCash : c.supPaid;
   return `<div class="print-sheet">
     <div class="ph"><div class="ph-brand"><img class="print-logo" src="${LOGO}" alt=""><div><h1>${esc(db.shop.name)}</h1><div class="print-en">ELMONA</div><div>تقفيل يوم ${dShort(c.date)}</div></div></div>
-      <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div>${c.byName ? '<div>' + esc(c.byName) + '</div>' : ''}</div></div>
+      <div style="text-align:left"><div>${String(c.at).slice(0, 10)} ${String(c.at).slice(11, 16)}</div>${actorTxt(c) ? '<div>' + esc(actorTxt(c)) + '</div>' : ''}</div></div>
     <table>
       <tr><th>البند</th><th>المبلغ (ج.م)</th></tr>
       ${row('إجمالي المبيعات (' + arCount(c.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة') + ')', money(c.sales))}
@@ -4283,9 +4584,13 @@ function viewReceipts() {
   h += list.length ? '<div class="list">' + list.map(p => {
     const c = findCust(p.customerId);
     return `<div class="item"><div class="main">
-      <div class="t">${esc(c ? c.name : 'عميل محذوف')}</div>
-      <div class="s"><span class="n">${dShort(p.date)}</span> • ${payName(p.pay)}${p.note ? ' • ' + esc(p.note) : ''}</div>
-      </div><div class="end"><b class="n ok-text">${money(p.amount)}</b></div></div>`;
+      <div class="t">${esc(c ? c.name : 'عميل محذوف')} <span class="pill">إيصال ${p.num || '—'}</span></div>
+      <div class="s"><span class="n">${dShort(p.date)}</span> • ${payName(p.pay)}${p.note ? ' • ' + esc(p.note) : ''}${actorTxt(p) ? ' • ' + esc(actorTxt(p)) : ''}</div>
+      </div><div class="end" style="display:flex;align-items:center;gap:6px">
+        <b class="n ok-text">${money(p.amount)}</b>
+        <button class="btn sm" data-act="printPay" data-id="${p.id}">إيصال</button>
+        <button class="btn sm" data-act="printPayA4" data-id="${p.id}">A4</button>
+      </div></div>`;
   }).join('') + '</div>' : '<div class="empty">مفيش سندات قبض لسه</div>';
   h += '</div>';
   return h;
@@ -4450,7 +4755,7 @@ function viewReturns() {
     const c = inv && inv.customerId ? findCust(inv.customerId) : null;
     return `<div class="item"><div class="main">
       <div class="t">فاتورة ${r.num}${c ? ' — ' + esc(c.name) : ''}</div>
-      <div class="s"><span class="n">${dShort(r.date)}</span> • ${r.items.length} صنف${r.note ? ' • ' + esc(r.note) : ''}</div>
+      <div class="s"><span class="n">${dShort(r.date)}</span> • ${r.items.length} صنف${r.note ? ' • ' + esc(r.note) : ''}${actorTxt(r) ? ' • ' + esc(actorTxt(r)) : ''}</div>
       </div><div class="end"><b class="n bad-text">${money(r.total)}</b></div></div>`;
   }).join('') + '</div>' : '<div class="empty">مفيش مرتجعات لسه</div>';
   h += '</div>';
@@ -4515,7 +4820,7 @@ function retSave(invoiceId) {
   if (!items.length) { toast('اكتب كمية في صنف واحد على الأقل', 'bad'); return; }
   const note = ($('#retNote') || {}).value || '';
   if (!Array.isArray(db.returns)) db.returns = [];
-  db.returns.push({ id: uid(), invoiceId: inv.id, num: inv.num, date: nowLocal(), items: items, total: total, cost: cost, note: note });
+  db.returns.push(Object.assign({ id: uid(), invoiceId: inv.id, num: inv.num, date: nowLocal(), items: items, total: total, cost: cost, note: note }, actorStamp()));
   items.forEach(it => { const p = findProd(it.pid); if (p) p.qty += it.qty; });
   if (!save()) return failSave();
   closeModal();
@@ -4526,7 +4831,7 @@ function retSave(invoiceId) {
 /* ────────────────────────────────────────────────────────────────────
    القسم: الإعدادات
    إيه اللي بيحصل هنا: الإعدادات: اسم المحل، النسخ الاحتياطي والاستعادة، ومسح البيانات.
-   الدوال: viewSettings ، saveShop ، backupExport ، backupTextModal ، copyText ، restoreTextModal ، applyImport ، importFile
+   الدوال: viewSettings ، saveShop ، backupExport (بيتنادى من زرار الشريط العلوي كمان) ، backupTextModal ، copyText ، restoreTextModal ، applyImport ، importFile
    ────────────────────────────────────────────────────────────────── */
 function viewSettings() {
   const s = db.shop;
@@ -4855,14 +5160,18 @@ document.addEventListener('click', function (e) {
   switch (act) {
     case 'go': { const sub = el.getAttribute('data-sub'); if (sub) state.stockTab = sub; go(tabA); break; }
     case 'backdrop': if (e.target === el) closeModal(); break;
-    case 'closeModal': closeModal(); break;
+    case 'closeModal': if (GATE_OPEN) { toast('اكتب كاش بداية الدرج الأول عشان تبدأ', 'bad'); return; } closeModal(); break;
     case 'themeToggle': themeToggle(); break;
+    case 'invClear': invClear(); break;
+    case 'discMode': { const d = draft(); d.discMode = el.getAttribute('data-v') === 'pct' ? 'pct' : 'amount'; render(); break; }
+    case 'printPay': printPay80(id); break;
+    case 'printPayA4': printPayA4(id); break;
     case 'dayStartEdit': dayStartModal(true); break;
     case 'dayStartSave': dayStartSave(); break;
     case 'dayStartLater': dayStartLater(); break;
     case 'cfmYes': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(true); } break;
     case 'cfmNo': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(false); } break;
-    case 'newInvoice': state.inv = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
+    case 'newInvoice': state.inv = null; state.viewInvId = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
     case 'setType': { const d = draft(); d.type = typeA; if (typeA === 'cash') d.paid = ''; render(); break; }
     /* تقفيل اليوم */
     case 'closeSave': closeSave(id || state.closeDate || todayISO()); break;
@@ -5052,6 +5361,15 @@ document.addEventListener('input', function (e) {
   }
   else if (k === 'fSizes') { prodGridRefresh(); }
   else if (k === 'closeDate') { state.closeDate = v || todayISO(); state.closeStart = ''; state.closeCount = ''; render(); }
+  else if (k === 'disc' || k === 'discPct' || k === 'discReason') {
+    if (state.inv) {
+      state.inv[k] = v;
+      const tb = $('#totalsBox'); if (tb) tb.innerHTML = invTotalsHTML();
+      const cd = calcDraft();
+      const chip = $('#discChip'); if (chip) chip.innerHTML = cd.disc > 0 ? '− ' + egp(cd.disc) : '';
+      const sb = $('#saveBtn'); if (sb) sb.textContent = 'حفظ الفاتورة — ' + egp(cd.total);
+    }
+  }
   else if (k === 'closeStart') { state.closeStart = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
   else if (k === 'closeCount') { state.closeCount = v; const b = $('#closeSum'); if (b) b.innerHTML = closeSumHTML(state.closeDate); }
   else if (k === 'stockQ') {
@@ -5306,6 +5624,9 @@ function seedDemo() {
   if (lout) lout.addEventListener('click', function () { logout(); });
   const btn = $('#btnSettings');
   if (btn) btn.addEventListener('click', function () { state.tab = 'settings'; render(); window.scrollTo(0, 0); });
+  /* زرار النسخة الاحتياطية في الشريط العلوي: بضغطة واحدة بينزّل ملف فيه كل البيانات */
+  const bk = $('#btnBackup');
+  if (bk) bk.addEventListener('click', function () { backupExport(); });
   render();
   dayStartCheck();
 })();
