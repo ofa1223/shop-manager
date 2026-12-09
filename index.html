@@ -429,6 +429,27 @@ input[type=date],input[type=month]{min-height:44px}
 .picker-list{flex:1 1 auto; min-height:120px; max-height:52vh; overflow-y:auto; overflow-x:hidden; border:1px solid var(--line); border-radius:10px; background:#fff; -webkit-overflow-scrolling:touch}
 .picker-list .pick{padding:9px 10px}
 .picker-list .prod-pick{max-height:none; overflow:visible}
+/* منتج واحد بألوان ومقاسات */
+.prod-card{border:1px solid var(--line); border-radius:12px; background:#fff; margin-bottom:8px; overflow:hidden}
+.prod-card .item{border:0; border-radius:0}
+.vars-wrap{border-top:1px dashed var(--line)}
+.vars-wrap>summary{padding:8px 12px; font-size:12.5px; color:#5b6b80; cursor:pointer; font-weight:700; list-style:none}
+.vars-wrap>summary::-webkit-details-marker{display:none}
+.vars-wrap>summary:before{content:'▾ '; font-size:10px}
+.vrow{display:flex; align-items:center; gap:8px; padding:6px 12px; border-top:1px solid #f1f5f9; font-size:13px}
+.vrow .vt{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600}
+.vrow .vq{color:#33475f}
+.vrow .vp{color:#8a5a00; font-size:12px}
+.vrow.out .vt,.vrow.out .vq{color:#b02a24}
+.btn.xs{padding:3px 8px; font-size:11.5px; border-radius:7px}
+.addvar{margin:8px 12px; border-style:dashed}
+.vrow-edit{display:grid; grid-template-columns:1fr 1fr 66px 26px; gap:6px; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px dashed #e6edf5}
+.vrow-edit input{width:100%; min-width:0; padding:6px 8px; font-size:13px; border:1px solid var(--line); border-radius:8px; font-family:inherit; color:inherit}
+.vrow-edit .vp{grid-column:1/2}
+.vrow-edit .vpw{grid-column:2/3}
+.vrow-edit .vb{grid-column:3/5}
+.pick-head{display:flex; align-items:center; gap:8px; padding:4px 2px 8px; font-size:13.5px}
+.pick.off{opacity:.65}
 .picker-empty{padding:18px 10px; text-align:center; color:var(--muted); font-size:13px}
 /* خانة العميل في شريط الفاتورة: زرار بيفتح نافذة الاختيار */
 .ib-pick{width:100%; text-align:right; padding:5px 7px; font-size:13px; border:1px solid var(--line); border-radius:7px; background:#fff; font-family:inherit; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0}
@@ -965,9 +986,9 @@ function canTab(tab) {
 /* الأفعال المسموحة للبائع. أي فعل مش في القايمة دي بيترفض له،
    فمفيش طريقة يفتح بيها الحسابات أو الأرباح لا من أيقونة ولا من كود. */
 const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout', 'pickRole', 'login',
-  'newInvoice', 'setType', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
+  'newInvoice', 'setType', 'setMode', 'addLine', 'qty', 'delLine', 'saveInvoice', 'printDraft', 'openInv', 'printInv', 'printInvA4',
   'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custNewInv', 'custSave', 'setStockTab',
-  'custPick', 'pickCust', 'prodPick', 'pickProd'];
+  'custPick', 'pickCust', 'prodPick', 'pickProd', 'pickVar', 'pickBack', 'varRowAdd', 'varRowDel', 'varNew', 'varEdit'];
 function actOK(act) {
   if (myRole() !== 'seller') return true;
   return SELLER_ACTS.indexOf(act) >= 0;
@@ -1021,6 +1042,12 @@ function fixDB(d) {
   if (!Array.isArray(out.returns)) out.returns = [];
   if (!out.users || typeof out.users !== 'object') out.users = { admin: '123', accountant: '123', seller: '123' };
   if (!out.shop.design || typeof out.shop.design !== 'object') out.shop.design = {};
+  migrateVariants(out);
+  /* سعر الجملة: البيانات القديمة مفيهاش سعر جملة، فبيبدأ زي القطاعي لحد ما يتغيّر */
+  (out.products || []).forEach(p => {
+    if (p.sellW == null) p.sellW = p.sell || 0;
+    (p.variants || []).forEach(v => { if (v.sellW == null) v.sellW = v.sell || p.sellW || 0; });
+  });
   return out;
 }
 let db = blankDB();
@@ -1081,7 +1108,85 @@ function failSave() {
    إيه اللي بيحصل هنا: كل الحسابات: إجمالي الفاتورة، الباقي على العميل، رصيد المورد، وتكلفة البضاعة والأرباح. أي رقم بيظهر في التطبيق بيتحسب من هنا.
    الدوال: custBalance ، totalReceivables ، supBalance ، totalPayables ، purRemain ، supName ، inRange ، stats ، invName ، invSub وغيرها
    ────────────────────────────────────────────────────────────────── */
-const findProd = id => db.products.filter(p => p.id === id)[0];
+/* الصنف بقى «منتج» جواه متغيرات: كل لون × مقاس متغير لوحده بكميته.
+   findProd بترجّع المتغير نفسه (بكل حقوله) عشان كل الكود القديم يشتغل زي ما هو،
+   لأن معرّف المتغير هو نفس معرّف الصنف اللي بيتسجل في سطور الفواتير والمرتجعات. */
+const findProduct = pid => db.products.filter(p => p.id === pid)[0];
+function allVars() {
+  const out = [];
+  db.products.forEach(p => (p.variants || []).forEach(v => out.push(v)));
+  return out;
+}
+function prodQty(p) { return (p.variants || []).reduce((s, v) => s + (v.qty || 0), 0); }
+function findProd(id) {
+  for (let i = 0; i < db.products.length; i++) {
+    const vs = db.products[i].variants || [];
+    for (let j = 0; j < vs.length; j++) if (vs[j].id === id) return vs[j];
+  }
+  return undefined;
+}
+function findVarProduct(vid) {
+  for (let i = 0; i < db.products.length; i++) {
+    const p = db.products[i];
+    if ((p.variants || []).some(v => v.id === vid)) return p;
+  }
+  return null;
+}
+/* سعرين لكل متغير: قطاعي وجملة. لو واحد منهم فاضي بنستخدم التاني.
+   الافتراضي في الفاتورة قطاعي، وبيتغيّر من اختيار «جملة» في شريط الفاتورة. */
+function vRetail(v) { return (v && (v.sell || v.sellW)) || 0; }
+function vWhole(v) { return (v && (v.sellW || v.sell)) || 0; }
+function vPrice(v, mode) { return mode === 'whole' ? vWhole(v) : vRetail(v); }
+function pRetail(p) { return p ? (p.sell || p.sellW || 0) : 0; }
+function pWhole(p) { return p ? (p.sellW || p.sell || 0) : 0; }
+function pPrice(p, mode) { return mode === 'whole' ? pWhole(p) : pRetail(p); }
+function modeName(m) { return m === 'whole' ? 'جملة' : 'قطاعي'; }
+/* بعد استلام بضاعة: بنحدّث تكلفة المتغير اللي اتشحن، ولو كل متغيرات المنتج بقيت بنفس التكلفة
+   بنحدّث تكلفة المنتج نفسه كمان عشان أي لون/مقاس جديد ياخد السعر الصح. */
+function applyCost(vid, cost) {
+  const v = findProd(vid), p = findVarProduct(vid);
+  if (!v || !p || !(cost > 0)) return;
+  v.buy = cost;
+  if ((p.variants || []).every(x => x.buy === cost)) p.buy = cost;
+}
+/* تحويل البيانات القديمة (كل لون ومقاس كان صنف لوحده) لمنتجات فيها متغيرات.
+   الأسماء المتكررة بتتلم تحت منتج واحد، ومعرّف المتغير بيفضل زي معرّف الصنف القديم
+   عشان الفواتير والمرتجعات والمشتريات القديمة تفضل شغالة زي ما هي. */
+function migrateVariants(d) {
+  if (!d || !Array.isArray(d.products)) return d;
+  const oldRows = d.products.filter(p => !Array.isArray(p.variants));
+  if (!oldRows.length) return d;
+  const groups = [];
+  oldRows.forEach(row => {
+    const key = norm(row.name || '') + '|' + (row.unit || '');
+    let g = null;
+    for (let i = 0; i < groups.length; i++) if (groups[i].key === key) { g = groups[i]; break; }
+    if (!g) { g = { key: key, name: row.name || '', unit: row.unit || '', rows: [] }; groups.push(g); }
+    g.rows.push(row);
+  });
+  const made = groups.map(g => {
+    const first = g.rows[0];
+    const prod = {
+      id: uid(), name: g.name, unit: g.unit,
+      buy: first.buy || 0, sell: first.sell || 0, sellW: first.sell || 0,
+      created: first.created || nowLocal(), demo: !!first.demo, variants: []
+    };
+    g.rows.forEach(row => {
+      prod.variants.push({
+        id: row.id, pid: prod.id, name: prod.name,
+        color: row.color || '', size: row.size || '',
+        qty: Math.max(0, row.qty || 0),
+        sell: row.sell || prod.sell, sellW: row.sell || prod.sell, buy: row.buy || prod.buy,
+        sellOwn: !!(row.sell && row.sell !== prod.sell), buyOwn: !!(row.buy && row.buy !== prod.buy),
+        created: row.created || nowLocal(), demo: !!row.demo
+      });
+    });
+    return prod;
+  });
+  d.products = made.concat(d.products.filter(p => Array.isArray(p.variants)));
+  d.v = 2;
+  return d;
+}
 const findCust = id => db.customers.filter(c => c.id === id)[0];
 
 function custBalance(cid) {
@@ -1119,11 +1224,13 @@ function inRange(d, from, to) {
    gross الربح قبل المصروفات، exp المصروفات، rev إيرادات أخرى،
    net صافي الربح. المشتريات مش مصروف ومش بتتحسب في الربح مرتين. */
 function stats(from, to) {
-  let sales = 0, cash = 0, credit = 0, cost = 0, nInv = 0, collected = 0, creditRemaining = 0;
+  let sales = 0, cash = 0, credit = 0, cost = 0, nInv = 0, collected = 0, creditRemaining = 0, salesRetail = 0, salesWhole = 0;
   db.invoices.forEach(i => {
     if (!inRange(i.date, from, to)) return;
     nInv++;
     sales += i.total;
+    /* مبيعات الجملة والقطاعي منفصلين — الفاتورة اللي ملهاش mode قديمة وبتتحسب قطاعي */
+    if (i.mode === 'whole') salesWhole += i.total; else salesRetail += i.total;
     let c = 0;
     (i.items || []).forEach(it => { c += (it.cost || 0) * it.qty; });
     cost += c;
@@ -1138,6 +1245,7 @@ function stats(from, to) {
     sales -= r.total;
     cost -= (r.cost || 0);
     const inv = db.invoices.filter(x => x.id === r.invoiceId)[0];
+    if (inv && inv.mode === 'whole') salesWhole -= r.total; else salesRetail -= r.total;
     if (inv && inv.type === 'cash') { cash -= r.total; collected -= r.total; }
     else { credit -= r.total; creditRemaining -= r.total; }
   });
@@ -1153,7 +1261,7 @@ function stats(from, to) {
   db.supPays.forEach(p => { if (inRange(p.date, from, to)) purPaid += p.amount; });
   const gross = sales - cost;
   const net = gross - exp + rev;
-  return { sales, cash, credit, cost, nInv, collected, pays, exp, rev, gross, net, creditRemaining, pur, purPaid, retTotal };
+  return { sales, cash, credit, cost, nInv, collected, pays, exp, rev, gross, net, creditRemaining, pur, purPaid, retTotal, salesRetail, salesWhole };
 }
 function invName(i) {
   const c = i.customerId ? findCust(i.customerId) : null;
@@ -1839,7 +1947,7 @@ function invRow(i) {
    ────────────────────────────────────────────────────────────────── */
 function draft() {
   if (!state.inv) {
-    state.inv = { type: 'cash', customerId: '', pay: 'cash', items: [], paid: '', note: '', search: '', date: todayISO() };
+    state.inv = { type: 'cash', mode: 'retail', customerId: '', pay: 'cash', items: [], paid: '', note: '', search: '', date: todayISO() };
   }
   return state.inv;
 }
@@ -1852,29 +1960,83 @@ function calcDraft() {
   return { sub, total, paid, rem };
 }
 /* نص البحث في نافذتي الاختيار — بيتفضل فاضي كل مرة بتفتح */
-let CUSTQ = '', PRODQ = '';
+let CUSTQ = '', PRODQ = '', PICKPID = '';
+function openProdPicker() {
+  PRODQ = ''; PICKPID = '';
+  openModal('أضف صنف للفاتورة',
+    '<div class="picker">' +
+    '<input class="picker-search" id="prodSearch" data-inp="prodSearch" placeholder="ابحث باسم الصنف أو المقاس أو اللون...">' +
+    '<div class="picker-list" id="prodPickList">' + pickListHTML() + '</div>' +
+    '</div>');
+  const m = document.querySelector('#modalRoot .modal'); if (m) m.classList.add('pick-modal');
+  setTimeout(() => { const el = $('#prodSearch'); if (el) el.focus(); }, 80);
+}
 function pickListHTML() {
-  const it = draft();
   if (!db.products.length) {
     return emptyBox('', 'مفيش أصناف في المخزون لسه', '<button class="btn primary mt8" data-act="prodNew">ضيف صنف</button>');
   }
   const q = norm(PRODQ);
-  let list = db.products.filter(p => !q || norm(p.name + ' ' + (p.size || '') + ' ' + (p.color || '')).indexOf(q) >= 0);
+  const it = draft();
+  let list = db.products.slice();
+  if (q) list = list.filter(p => norm(p.name + ' ' + (p.variants || []).map(v => (v.color || '') + ' ' + (v.size || '')).join(' ')).indexOf(q) >= 0);
   list = list.sort((a, b) => a.name.localeCompare(b.name, 'ar')).slice(0, 40);
-  if (!list.length) return '<div class="empty">مفيش صنف بالاسم ده</div>';
-  return '<div class="prod-pick">' + list.map(p => {
-    const line = it.items.filter(l => l.pid === p.id)[0];
-    const avail = p.qty - (line ? line.qty : 0);
-    const meta = [p.size, p.color].filter(Boolean).join(' • ');
+  if (!list.length) return '<div class="picker-empty">مفيش صنف بالاسم ده</div>';
+  return list.map(p => {
+    const tot = prodQty(p);
+    const cols = []; const sizes = [];
+    (p.variants || []).forEach(v => { if (v.color && cols.indexOf(v.color) < 0) cols.push(v.color); if (v.size && sizes.indexOf(v.size) < 0) sizes.push(v.size); });
+    const meta = [cols.join(' / '), sizes.join(' / ')].filter(Boolean).join(' • ');
     return `<div class="pick" data-act="pickProd" data-id="${p.id}">
       <div class="main">
         <div class="t">${esc(p.name)}</div>
-        <div class="s">${meta ? esc(meta) + ' • ' : ''}${p.qty <= 0 ? '<b class="bad-text">خلص من المخزون</b>' : 'متاح ' + p.qty}</div>
+        <div class="s">${meta ? esc(meta) + ' • ' : ''}${tot <= 0 ? '<b class="bad-text">خلص من المخزون</b>' : 'متاح ' + tot}</div>
       </div>
-      <div class="end n" style="font-weight:700">${money(p.sell)}</div>
-      <button class="add" ${avail <= 0 ? 'style="opacity:.35"' : ''} aria-label="إضافة">+</button>
+      <div class="end n" style="font-weight:700">${money(pPrice(p, it.mode))}</div>
+      <button class="add" ${tot <= 0 ? 'style="opacity:.35"' : ''} aria-label="اختيار">›</button>
     </div>`;
-  }).join('') + '</div>';
+  }).join('');
+}
+/* خطوة تانية: بعد ما تختار المنتج، تختار اللون والمقاس من المتاح */
+function varPickHTML(pid) {
+  const p = findProduct(pid);
+  if (!p) return '<div class="picker-empty">الصنف مش موجود</div>';
+  const it = draft();
+  const vs = (p.variants || []).slice().sort((a, b) => (String(a.color) + ' ' + String(a.size)).localeCompare(String(b.color) + ' ' + String(b.size), 'ar'));
+  if (!vs.length) return '<div class="picker-empty">الصنف ده مفيهوش ألوان ولا مقاسات</div>';
+  return `<div class="pick-head"><button class="btn xs" data-act="pickBack">‹ رجوع</button><b>${esc(p.name)}</b><span class="mini">${modeName(it.mode)}</span></div>` +
+    vs.map(v => {
+      const line = it.items.filter(l => l.pid === v.id)[0];
+      const avail = v.qty - (line ? line.qty : 0);
+      return `<div class="pick ${avail <= 0 ? 'off' : ''}" data-act="pickVar" data-id="${v.id}">
+        <div class="main">
+          <div class="t">${esc([v.color, v.size].filter(Boolean).join(' • ') || 'بدون لون/مقاس')}</div>
+          <div class="s">${avail <= 0 ? '<b class="bad-text">خلص</b>' : 'متاح ' + avail}${vPrice(v, it.mode) !== pPrice(p, it.mode) ? ' • سعر مختلف' : ''}</div>
+        </div>
+        <div class="end n" style="font-weight:700">${money(vPrice(v, it.mode))}</div>
+        <button class="add" ${avail <= 0 ? 'style="opacity:.35"' : ''} aria-label="إضافة">+</button>
+      </div>`;
+    }).join('');
+}
+function pickProd(pid) {
+  PICKPID = pid;
+  const box = $('#prodPickList'); if (box) { box.innerHTML = varPickHTML(pid); box.scrollTop = 0; }
+  const inp = $('#prodSearch'); if (inp) inp.style.display = 'none';
+}
+function pickBack() {
+  PICKPID = '';
+  const box = $('#prodPickList'); if (box) box.innerHTML = pickListHTML();
+  const inp = $('#prodSearch'); if (inp) { inp.style.display = ''; inp.value = ''; inp.focus(); }
+}
+function pickVar(id) {
+  const v = findProd(id);
+  if (!v) return;
+  if (v.qty <= 0) { toast('خلص من المخزون', 'bad'); return; }
+  const it = draft();
+  const line = it.items.filter(l => l.pid === id)[0];
+  const inCart = line ? line.qty : 0;
+  if (inCart + 1 > v.qty) { toast('المتاح من ' + v.name + ' ' + [v.color, v.size].filter(Boolean).join(' ') + ' هو ' + v.qty + ' بس', 'bad'); return; }
+  addLine(id);
+  closeModal();
 }
 /* ── اختيار العميل: نافذة فيها بحث فوق (اسم أو رقم) وقايمة بسكرول واحد ── */
 function custPickHTML() {
@@ -1914,27 +2076,6 @@ function pickCust(id) {
   toast('العميل: ' + c.name, 'ok');
 }
 /* ── اختيار الصنف: نافذة فيها بحث فوق وقايمة بسكرول واحد، والضغط يضيف ويقفل ── */
-function openProdPicker() {
-  PRODQ = '';
-  openModal('أضف صنف للفاتورة',
-    '<div class="picker">' +
-    '<input class="picker-search" id="prodSearch" data-inp="prodSearch" placeholder="ابحث باسم الصنف أو المقاس أو اللون...">' +
-    '<div class="picker-list" id="prodPickList">' + pickListHTML() + '</div>' +
-    '</div>');
-  const m = document.querySelector('#modalRoot .modal'); if (m) m.classList.add('pick-modal');
-  setTimeout(() => { const el = $('#prodSearch'); if (el) el.focus(); }, 80);
-}
-function pickProd(id) {
-  const p = findProd(id);
-  if (!p) return;
-  if (p.qty <= 0) { toast('خلص من المخزون', 'bad'); return; }
-  const it = draft();
-  const line = it.items.filter(l => l.pid === id)[0];
-  const inCart = line ? line.qty : 0;
-  if (inCart + 1 > p.qty) { toast('المتاح من ' + p.name + ' هو ' + p.qty + ' بس', 'bad'); return; }
-  addLine(id);   /* بتضيف السطر وتحدّث الجدول والإجماليات */
-  closeModal();  /* وبعدها القايمة بتقفل */
-}
 function cartHTML() {
   const it = draft();
   if (!it.items.length) return '<div class="empty">لسه مفيش أصناف في الفاتورة<br><span class="mini">دوس على أي صنف فوق يضاف هنا</span></div>';
@@ -1997,6 +2138,10 @@ function invBarHTML() {
   h += '<div class="ib"><label>نوع الفاتورة</label><div class="seg sm" style="margin:0">' +
     '<button class="' + (it.type === 'cash' ? 'on' : '') + '" data-act="setType" data-type="cash">نقدي</button>' +
     '<button class="' + (it.type === 'credit' ? 'on' : '') + '" data-act="setType" data-type="credit">آجل</button></div></div>';
+  /* نوع السعر: قطاعي ولا جملة — بيغيّر سعر السطور اللي لسه محدش عدّلها بإيده */
+  h += '<div class="ib"><label>نوع السعر</label><div class="seg sm" style="margin:0">' +
+    '<button class="' + (it.mode !== 'whole' ? 'on' : '') + '" data-act="setMode" data-mode="retail">قطاعي</button>' +
+    '<button class="' + (it.mode === 'whole' ? 'on' : '') + '" data-act="setMode" data-mode="whole">جملة</button></div></div>';
   h += '<div class="ib"><label>طريقة الدفع</label><select data-inp="pay">' +
     PAY_METHODS.map(m => '<option value="' + m.id + '"' + ((it.pay || 'cash') === m.id ? ' selected' : '') + '>' + m.name + '</option>').join('') +
     '</select></div>';
@@ -2075,7 +2220,7 @@ function addLine(pid) {
   const inCart = line ? line.qty : 0;
   if (inCart + 1 > p.qty) { toast(`المتاح من ${p.name} هو ${p.qty} بس`, 'bad'); return; }
   if (line) line.qty += 1;
-  else it.items.push({ pid: p.id, name: p.name, size: p.size || '', color: p.color || '', qty: 1, price: p.sell, cost: p.buy });
+  else it.items.push({ pid: p.id, name: p.name, size: p.size || '', color: p.color || '', qty: 1, price: vPrice(p, it.mode), cost: p.buy, priceSet: false });
   refreshInvoice();
 }
 function changeQty(pid, d) {
@@ -2115,7 +2260,7 @@ function saveInvoice() {
   const when = (it.date && it.date !== todayISO()) ? it.date + 'T12:00' : nowLocal();
   const num = db.shop.nextNum || (db.invoices.length + 1);
   const inv = {
-    id: uid(), num: num, type: it.type,
+    id: uid(), num: num, type: it.type, mode: it.mode || 'retail',
     customerId: it.customerId,
     items: it.items.map(l => ({ pid: l.pid, name: l.name, size: l.size, color: l.color, qty: l.qty, price: l.price, cost: l.cost })),
     tax: 0, pay: it.pay || 'cash', total: c.total, paid: c.paid, note: it.note || '', date: when
@@ -2173,7 +2318,7 @@ function invDetailModal(id) {
     </tr>`;
   }).join('');
   openModal('فاتورة رقم ' + i.num,
-    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''}${i.byName ? ' • بواسطة ' + esc(i.byName) : ''}</div>
+    `<div class="mini" style="margin-bottom:10px">${i.type === 'cash' ? 'نقدي' : 'آجل'} • ${modeName(i.mode)} • ${payName(i.pay)} • ${dShort(i.date)} ${dTime(i.date)}${c ? ' • ' + esc(c.name) : ''}${i.byName ? ' • بواسطة ' + esc(i.byName) : ''}</div>
     <table class="inv-table">
       <thead><tr><th class="c-item">الصنف</th><th class="c-desc">الوصف</th><th class="c-num">الكمية</th><th class="c-num">سعر الوحدة</th><th class="c-num">الإجمالي</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -2478,17 +2623,32 @@ function stockListHTML(list) {
   if (!db.products.length) return emptyBox('', 'مفيش أصناف لسه', '<button class="btn primary mt8" data-act="prodNew">ضيف أول صنف</button>');
   if (!list.length) return '<div class="empty">مفيش صنف بالاسم ده</div>';
   return '<div class="list">' + list.map(p => {
-    const meta = [p.size, p.color].filter(Boolean).join(' • ');
-    const low = p.qty <= db.shop.lowStock;
-    return `<div class="item">
-      <div class="main">
-        <div class="t">${esc(p.name)}</div>
-        <div class="s">${meta ? esc(meta) + ' • ' : ''}بيع <b class="n">${money(p.sell)}</b> • شراء <b class="n">${money(p.buy)}</b></div>
+    const tot = prodQty(p);
+    const low = tot <= db.shop.lowStock;
+    const vars = (p.variants || []).slice().sort((a, b) => (String(a.color) + ' ' + String(a.size)).localeCompare(String(b.color) + ' ' + String(b.size), 'ar'));
+    const cols = []; const sizes = [];
+    vars.forEach(v => { if (v.color && cols.indexOf(v.color) < 0) cols.push(v.color); if (v.size && sizes.indexOf(v.size) < 0) sizes.push(v.size); });
+    return `<div class="prod-card">
+      <div class="item">
+        <div class="main">
+          <div class="t">${esc(p.name)}</div>
+          <div class="s">${cols.length ? 'ألوان: ' + esc(cols.join(' / ')) + ' • ' : ''}${sizes.length ? 'مقاسات: ' + esc(sizes.join(' / ')) + ' • ' : ''}قطاعي <b class="n">${money(pRetail(p))}</b> • جملة <b class="n">${money(pWhole(p))}</b> • شراء <b class="n">${money(p.buy)}</b></div>
+        </div>
+        <div class="end" style="display:flex;align-items:center;gap:6px">
+          <span class="pill ${tot <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${tot <= 0 ? 'خلص' : tot + ' قطعة'}</span>
+          <button class="btn sm" data-act="prodEdit" data-id="${p.id}">تعديل</button>
+        </div>
       </div>
-      <div class="end" style="display:flex;align-items:center;gap:6px">
-        <span class="pill ${p.qty <= 0 ? 'bad' : low ? 'warn' : 'ok'}">${p.qty <= 0 ? 'خلص' : p.qty + ' قطعة'}</span>
-        <button class="btn sm" data-act="prodEdit" data-id="${p.id}">تعديل</button>
-      </div>
+      <details class="vars-wrap">
+        <summary>${arCount(vars.length, 'لون/مقاس واحد', 'لونين/مقاسين', 'ألوان ومقاسات', 'لون/مقاس')} — اضغط تشوف الكميات</summary>
+        ${vars.map(v => `<div class="vrow ${v.qty <= 0 ? 'out' : ''}">
+          <span class="vt">${esc([v.color, v.size].filter(Boolean).join(' • ') || 'بدون لون/مقاس')}</span>
+          <span class="vq n">${v.qty <= 0 ? 'خلص' : v.qty + ' قطعة'}</span>
+          ${v.sell !== pRetail(p) || v.sellW !== pWhole(p) || v.buy !== p.buy ? `<span class="vp n">${[v.sell !== pRetail(p) ? 'قطاعي ' + money(v.sell) : '', v.sellW !== pWhole(p) ? 'جملة ' + money(v.sellW) : '', v.buy !== p.buy ? 'شراء ' + money(v.buy) : ''].filter(Boolean).join(' • ')}</span>` : ''}
+          <button class="btn xs" data-act="varEdit" data-id="${v.id}">تعديل</button>
+        </div>`).join('')}
+        <button class="btn xs addvar" data-act="varNew" data-id="${p.id}">+ لون / مقاس</button>
+      </details>
     </div>`;
   }).join('') + '</div>';
 }
@@ -2499,10 +2659,11 @@ function viewStock() {
   if (state.stockTab === 'sup') return seg + viewSuppliers();
   const q = norm(state.stockQ);
   let list = db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  if (q) list = list.filter(p => norm(p.name + ' ' + (p.size || '') + ' ' + (p.color || '')).indexOf(q) >= 0);
-  const totalQty = db.products.reduce((s, p) => s + p.qty, 0);
-  const valCost = db.products.reduce((s, p) => s + p.qty * p.buy, 0);
-  const valSell = db.products.reduce((s, p) => s + p.qty * p.sell, 0);
+  if (q) list = list.filter(p => norm(p.name + ' ' + (p.variants || []).map(v => (v.color || '') + ' ' + (v.size || '')).join(' ')).indexOf(q) >= 0);
+  const all = allVars();
+  const totalQty = all.reduce((s, v) => s + v.qty, 0);
+  const valCost = all.reduce((s, v) => s + v.qty * v.buy, 0);
+  const valSell = all.reduce((s, v) => s + v.qty * v.sell, 0);
   let h = seg + '<div class="grid">' +
     statCard('عدد الأصناف', String(db.products.length), '', '') +
     statCard('عدد القطع', String(totalQty), '', '') +
@@ -2516,55 +2677,137 @@ function viewStock() {
   return h;
 }
 
+/* سطر متغير في نافذة الصنف: لون ومقاس وكمية + سعر قطاعي وسعر جملة وسعر شراء.
+   خانة السعر بتفضل فاضية لو المتغير بياخد سعر المنتج، وبتبقى مليانة لو ليه سعر خاص. */
+function varRowHTML(v, prod) {
+  const phR = prod && pRetail(prod) ? (pRetail(prod) / 100).toFixed(2) : '';
+  const phW = prod && pWhole(prod) ? (pWhole(prod) / 100).toFixed(2) : '';
+  const phB = prod && prod.buy ? (prod.buy / 100).toFixed(2) : '';
+  return `<div class="vrow-edit" data-vid="${v ? v.id : ''}">
+    <input class="vc" value="${v ? esc(v.color || '') : ''}" placeholder="اللون" list="colorsDL">
+    <input class="vs" value="${v ? esc(v.size || '') : ''}" placeholder="المقاس" list="sizesDL">
+    <input class="vq n" inputmode="numeric" value="${v ? v.qty : ''}" placeholder="كمية">
+    <button class="del-btn" data-act="varRowDel" aria-label="حذف">×</button>
+    <input class="vp n" inputmode="decimal" value="${v && (v.sellOwn || (prod && v.sell && v.sell !== pRetail(prod))) ? (v.sell / 100).toFixed(2) : ''}" placeholder="${phR ? 'قطاعي ' + phR : 'سعر قطاعي'}" title="سعر القطاعي للمتغير">
+    <input class="vpw n" inputmode="decimal" value="${v && (v.sellWOwn || (prod && v.sellW && v.sellW !== pWhole(prod))) ? (v.sellW / 100).toFixed(2) : ''}" placeholder="${phW ? 'جملة ' + phW : 'سعر جملة'}" title="سعر الجملة للمتغير">
+    <input class="vb n" inputmode="decimal" value="${v && (v.buyOwn || (prod && v.buy && v.buy !== prod.buy)) ? (v.buy / 100).toFixed(2) : ''}" placeholder="${phB ? 'شراء ' + phB : 'سعر الشراء'}" title="سعر الشراء للمتغير">
+  </div>`;
+}
+function varRowsHTML(vars, prod) {
+  const list = (vars && vars.length) ? vars : [null];
+  return list.map(v => varRowHTML(v, prod)).join('');
+}
+function dlHTML() {
+  const colors = []; const sizes = [];
+  allVars().forEach(v => { if (v.color && colors.indexOf(v.color) < 0) colors.push(v.color); if (v.size && sizes.indexOf(v.size) < 0) sizes.push(v.size); });
+  return '<datalist id="colorsDL">' + colors.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
+    '<datalist id="sizesDL">' + sizes.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>';
+}
 function prodModal(id) {
-  const p = id ? findProd(id) : null;
+  const p = id ? findProduct(id) : null;
+  const vars = p ? (p.variants || []) : [];
   openModal(p ? 'تعديل صنف' : 'صنف جديد',
-    `<div class="field"><label>اسم الصنف *</label><input id="fName" value="${p ? esc(p.name) : ''}" placeholder="مثال: تيشيرت قطن"></div>
-    <div class="two">
-      <div class="field"><label>المقاس</label><input id="fSize" value="${p ? esc(p.size || '') : ''}" placeholder="M / 32 / مقاس واحد"></div>
-      <div class="field"><label>اللون</label><input id="fColor" value="${p ? esc(p.color || '') : ''}" placeholder="أسود"></div>
-    </div>
+    `<div class="field"><label>اسم الصنف *</label><input id="fName" value="${p ? esc(p.name) : ''}" placeholder="مثال: بنطلون جبردين"></div>
     <div class="two">
       <div class="field"><label>سعر الشراء (ج.م)</label><input id="fBuy" inputmode="decimal" value="${p ? (p.buy / 100).toFixed(2) : ''}" placeholder="0"></div>
-      <div class="field"><label>سعر البيع (ج.م)</label><input id="fSell" inputmode="decimal" value="${p ? (p.sell / 100).toFixed(2) : ''}" placeholder="0"></div>
+      <div class="field"><label>سعر القطاعي (ج.م)</label><input id="fSell" inputmode="decimal" value="${p ? (pRetail(p) / 100).toFixed(2) : ''}" placeholder="0"></div>
     </div>
-    <div class="field"><label>الكمية في المخزون</label><input id="fQty" inputmode="numeric" value="${p ? p.qty : ''}" placeholder="0"></div>
-    <button class="btn primary block lg" data-act="prodSave" data-id="${p ? p.id : ''}">حفظ</button>
-    ${p ? `<button class="btn danger block mt8" data-act="prodDel" data-id="${p.id}">مسح الصنف</button>` : ''}
-    <div class="hint mt8">سعر الشراء بيستخدم في حساب الربح. الكمية بتقل لوحدها مع كل فاتورة.</div>`);
+    <div class="field"><label>سعر الجملة (ج.م) — لو سايبه فاضي بياخد سعر القطاعي</label><input id="fSellW" inputmode="decimal" value="${p && p.sellW ? (p.sellW / 100).toFixed(2) : ''}" placeholder="${p ? (pRetail(p) / 100).toFixed(2) : '0'}"></div>
+    <div class="field"><label>الوحدة</label><input id="fUnit" value="${p ? esc(p.unit || '') : ''}" placeholder="قطعة / دستة / كرتونة"></div>
+    <div class="divider"></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <b style="font-size:13.5px">الألوان والمقاسات</b>
+      <button class="btn sm" data-act="varRowAdd">+ سطر جديد</button>
+    </div>
+    <div id="varRows">${varRowsHTML(vars, p)}</div>
+    ${dlHTML()}
+    <div class="hint mt8">كل سطر لون ومقاس بكميته وسعره. سعر القطاعي والجملة لو سبتهيم فاضيين بياخدوا سعر المنتج، ولو كتبت سعر بيبقى للمتغير ده بس. تغيير سعر السطر في الفاتورة مش بيغيّر سعر المتغير هنا.</div>
+    <button class="btn primary block lg mt8" data-act="prodSave" data-id="${p ? p.id : ''}">حفظ</button>
+    ${p ? `<button class="btn danger block mt8" data-act="prodDel" data-id="${p.id}">مسح الصنف</button>` : ''}`);
   setTimeout(() => { const el = $('#fName'); if (el) el.focus(); }, 80);
 }
 function prodSave(id) {
   const name = ($('#fName').value || '').trim();
-  const size = ($('#fSize').value || '').trim();
-  const color = ($('#fColor').value || '').trim();
+  const unit = ($('#fUnit').value || '').trim();
   const buy = P($('#fBuy').value);
   const sell = P($('#fSell').value);
-  const qty = Math.max(0, Math.round(parseNum($('#fQty').value)));
+  const sellW = P($('#fSellW').value) || sell;
   if (!name) { toast('اكتب اسم الصنف', 'bad'); return; }
-  if (sell <= 0) { toast('اكتب سعر البيع', 'bad'); return; }
-  if (id) {
-    const p = findProd(id);
-    if (!p) return;
-    p.name = name; p.size = size; p.color = color; p.buy = buy; p.sell = sell; p.qty = qty;
-  } else {
-    db.products.push({ id: uid(), name: name, size: size, color: color, buy: buy, sell: sell, qty: qty, created: nowLocal() });
+  if (sell <= 0 && sellW <= 0) { toast('اكتب سعر البيع', 'bad'); return; }
+  const rows = [].slice.call(document.querySelectorAll('#varRows .vrow-edit')).map(r => ({
+    vid: r.getAttribute('data-vid') || '',
+    color: (r.querySelector('.vc').value || '').trim(),
+    size: (r.querySelector('.vs').value || '').trim(),
+    qty: Math.max(0, Math.round(parseNum(r.querySelector('.vq').value))),
+    price: (r.querySelector('.vp').value || '').trim(),
+    priceW: (r.querySelector('.vpw').value || '').trim(),
+    cost: (r.querySelector('.vb').value || '').trim()
+  })).filter(r => r.color || r.size || r.qty > 0 || r.price || r.priceW || r.cost);
+  if (!rows.length) { toast('ضيف لون أو مقاس واحد على الأقل', 'bad'); return; }
+  let p = id ? findProduct(id) : null;
+  if (!p) {
+    p = { id: uid(), name: name, unit: unit, buy: buy, sell: sell, sellW: sellW, created: nowLocal(), variants: [] };
+    db.products.push(p);
   }
+  p.name = name; p.unit = unit; p.buy = buy; p.sell = sell || sellW; p.sellW = sellW;
+  if (!Array.isArray(p.variants)) p.variants = [];
+  const keep = [];
+  rows.forEach(r => {
+    let v = r.vid ? p.variants.filter(x => x.id === r.vid)[0] : null;
+    if (!v) { v = { id: uid(), pid: p.id, created: nowLocal() }; p.variants.push(v); }
+    v.pid = p.id; v.name = name; v.color = r.color; v.size = r.size; v.qty = r.qty;
+    /* سعر المتغير: لو مكتوب ومختلف عن سعر المنتج بيبقى سعره هو؛ لو فاضي أو زي المنتج بيتبع سعر المنتج */
+    const sOwn = !!r.price && P(r.price) !== p.sell;
+    const wOwn = !!r.priceW && P(r.priceW) !== p.sellW;
+    const bOwn = !!r.cost && P(r.cost) !== buy;
+    v.sell = sOwn ? P(r.price) : p.sell; v.sellOwn = sOwn;
+    v.sellW = wOwn ? P(r.priceW) : p.sellW; v.sellWOwn = wOwn;
+    v.buy = bOwn ? P(r.cost) : buy; v.buyOwn = bOwn;
+    keep.push(v.id);
+  });
+  p.variants = p.variants.filter(v => keep.indexOf(v.id) >= 0);
   if (!save()) return failSave();
   closeModal(); render();
   toast('تم الحفظ', 'ok');
 }
-function prodDel(id) {
-  const p = findProd(id);
+function prodDel(pid) {
+  const p = findProduct(pid);
   if (!p) return;
-  const used = db.invoices.some(i => (i.items || []).some(l => l.pid === id));
-  confirmBox(`هتمسح «${esc(p.name)}» من المخزون.${used ? '<br><br>الصنف ده مستخدم في فواتير قديمة — الفواتير هتفضل زي ما هي، بس الصنف مش هيظهر تاني.' : ''}`, 'امسح', true)
+  const ids = (p.variants || []).map(v => v.id);
+  const used = db.invoices.some(i => (i.items || []).some(l => ids.indexOf(l.pid) >= 0));
+  confirmBox(`هتمسح «${esc(p.name)}» بكل ألوانه ومقاساته من المخزون.${used ? '<br><br>الصنف ده مستخدم في فواتير قديمة — الفواتير هتفضل زي ما هي، بس الصنف مش هيظهر تاني.' : ''}`, 'امسح', true)
     .then(ok => {
       if (!ok) return;
-      db.products = db.products.filter(x => x.id !== id);
+      db.products = db.products.filter(x => x.id !== pid);
       if (!save()) return failSave();
       closeModal(); render(); toast('تم المسح');
     });
+}
+function varRowAdd() {
+  const box = $('#varRows');
+  if (box) { box.insertAdjacentHTML('beforeend', varRowHTML(null)); const rows = box.querySelectorAll('.vrow-edit'); const last = rows[rows.length - 1]; if (last) last.querySelector('.vc').focus(); }
+}
+function varRowDel(el) {
+  const row = el && el.closest ? el.closest('.vrow-edit') : null;
+  if (row) row.remove();
+}
+function varEdit(vid) {
+  const p = findVarProduct(vid);
+  if (!p) return;
+  prodModal(p.id);
+  setTimeout(() => {
+    const row = document.querySelector('#varRows .vrow-edit[data-vid="' + vid + '"]');
+    if (row) { try { row.scrollIntoView({ block: 'center' }); } catch (e) { } row.querySelector('.vq').focus(); }
+  }, 90);
+}
+function varNew(pid) {
+  const p = findProduct(pid);
+  if (!p) return;
+  prodModal(pid);
+  setTimeout(() => {
+    const box = $('#varRows');
+    if (box) { box.insertAdjacentHTML('beforeend', varRowHTML(null)); const rows = box.querySelectorAll('.vrow-edit'); const last = rows[rows.length - 1]; if (last) last.querySelector('.vc').focus(); }
+  }, 60);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -2975,13 +3218,14 @@ function purTotals() {
 }
 function purPickHTML() {
   const p = purDraft();
-  if (!db.products.length) return emptyBox('', 'مفيش أصناف في المخزون لسه', '<button class="btn primary mt8" data-act="prodNew">ضيف صنف</button>');
+  const vars = allVars();
+  if (!vars.length) return emptyBox('', 'مفيش أصناف في المخزون لسه', '<button class="btn primary mt8" data-act="prodNew">ضيف صنف</button>');
   const q = norm(p.search);
-  let list = db.products.filter(x => !q || norm(x.name + ' ' + (x.size || '') + ' ' + (x.color || '')).indexOf(q) >= 0);
-  list = list.sort((a, b) => a.name.localeCompare(b.name, 'ar')).slice(0, 40);
+  let list = vars.filter(x => !q || norm((x.name || '') + ' ' + (x.size || '') + ' ' + (x.color || '')).indexOf(q) >= 0);
+  list = list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).slice(0, 40);
   if (!list.length) return '<div class="empty">مفيش صنف بالاسم ده</div>';
   return '<div class="prod-pick">' + list.map(x => {
-    const meta = [x.size, x.color].filter(Boolean).join(' • ');
+    const meta = [x.color, x.size].filter(Boolean).join(' • ');
     return `<div class="pick" data-act="addPurLine" data-id="${x.id}">
       <div class="main"><div class="t">${esc(x.name)}</div>
       <div class="s">${meta ? esc(meta) + ' • ' : ''}متاح ${x.qty} • آخر تكلفة ${money(x.buy)}</div></div>
@@ -3099,7 +3343,7 @@ function savePurchase() {
   };
   pur.items.forEach(l => {
     const pr = findProd(l.pid);
-    if (pr) { pr.qty += l.qty; if (l.cost > 0) pr.buy = l.cost; }
+    if (pr) { pr.qty += l.qty; applyCost(l.pid, l.cost); }
   });
   db.purchases.push(pur);
   db.shop.nextPurchase = num + 1;
@@ -3202,7 +3446,7 @@ function todayCards() {
   const ms = t.slice(0, 8) + '01';
   const d = stats(t, t);
   const m = stats(ms, t);
-  const low = db.products.filter(p => p.qty <= db.shop.lowStock).length;
+  const low = allVars().filter(v => v.qty <= db.shop.lowStock).length;
   const recv = totalReceivables();
   return '<div class="grid">' +
     statCard('مبيعات النهاردة', egp(d.sales), d.nInv ? arCount(d.nInv, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة') : 'مفيش فواتير لسه', 'brand') +
@@ -3229,7 +3473,7 @@ function viewReports() {
   const maxV = Math.max.apply(null, [1].concat(bars.map(d => byDay[d] || 0)));
   const top = topProducts(from, to);
   const debt = debtorsList();
-  const stockCost = db.products.reduce((a, p) => a + p.qty * p.buy, 0);
+  const stockCost = allVars().reduce((a, v) => a + v.qty * v.buy, 0);
   const byPay = payBreakdown(from, to);
 
   let h = '<div class="card"><h3>أرقام النهاردة</h3>' + todayCards() + '</div>';
@@ -3248,6 +3492,8 @@ function viewReports() {
 
   h += '<div class="grid">' +
     statCard('إجمالي المبيعات', egp(s.sales), s.nInv + ' فاتورة', 'brand') +
+    statCard('قطاعي', egp(s.salesRetail), 'البيع بالمقاس', '') +
+    statCard('جملة', egp(s.salesWhole), 'البيع بالكمية', '') +
     statCard('نقدي', egp(s.cash), '', 'ok') +
     statCard('آجل', egp(s.credit), '', 'warn') +
     statCard('تكلفة البضاعة', egp(s.cost), 'اللي اتباع', '') +
@@ -3868,10 +4114,13 @@ function clearDemoData() {
   });
   db.payments.forEach(p => { if (!p.demo && p.customerId) keepC[p.customerId] = 1; });
   db.supPays.forEach(p => { if (!p.demo && p.supplierId) keepS[p.supplierId] = 1; });
+  /* سطور الفواتير بتسجل معرّف المتغير مش معرّف المنتج — بنحوّلهم كمان للمنتج
+     عشان المنتج يفضل لو لون/مقاس منه اتباع في فاتورة حقيقية */
+  Object.keys(keepP).forEach(vid => { const pp = findVarProduct(vid); if (pp) keepP[pp.id] = 1; });
 
   // كميات الفواتير والمشتريات التجريبية ترجع زي ما كانت للأصناف الحقيقية
-  db.invoices.forEach(i => { if (i.demo) (i.items || []).forEach(l => { const pr = findProd(l.pid); if (pr && !pr.demo) pr.qty += l.qty; }); });
-  db.purchases.forEach(p => { if (p.demo) (p.items || []).forEach(l => { const pr = findProd(l.pid); if (pr && !pr.demo) pr.qty = Math.max(0, pr.qty - l.qty); }); });
+  db.invoices.forEach(i => { if (i.demo) (i.items || []).forEach(l => { const pr = findProd(l.pid); const pp = findVarProduct(l.pid); if (pr && pp && !pp.demo) pr.qty += l.qty; }); });
+  db.purchases.forEach(p => { if (p.demo) (p.items || []).forEach(l => { const pr = findProd(l.pid); const pp = findVarProduct(l.pid); if (pr && pp && !pp.demo) pr.qty = Math.max(0, pr.qty - l.qty); }); });
 
   let removed = 0;
   ['invoices', 'purchases', 'payments', 'supPays', 'expenses', 'revenues'].forEach(k => {
@@ -3899,7 +4148,7 @@ function clearDemoData() {
     db.shop.name = nm;
     db.demo = false;
   }
-  const keptReal = db.products.length + db.invoices.length + db.customers.length + db.suppliers.length;
+  const keptReal = db.products.length + allVars().length + db.invoices.length + db.customers.length + db.suppliers.length;
   if (!keptReal) return 'تم — البرنامج جاهز لشغلك';
   return 'اتمسح ' + removed + ' سجل تجريبي — وبياناتك فضلت زي ما هي';
 }
@@ -3954,6 +4203,7 @@ document.addEventListener('click', function (e) {
   const id = el.getAttribute('data-id') || '';
   const tabA = el.getAttribute('data-tab') || '';
   const typeA = el.getAttribute('data-type') || '';
+  const modeA = el.getAttribute('data-mode') || '';
   switch (act) {
     case 'go': { const sub = el.getAttribute('data-sub'); if (sub) state.stockTab = sub; go(tabA); break; }
     case 'backdrop': if (e.target === el) closeModal(); break;
@@ -3962,9 +4212,22 @@ document.addEventListener('click', function (e) {
     case 'cfmNo': if (window.__cfm) { const f = window.__cfm; window.__cfm = null; closeModal(); f(false); } break;
     case 'newInvoice': state.inv = null; draft().type = typeA || 'cash'; state.tab = 'invoice'; render(); window.scrollTo(0, 0); break;
     case 'setType': { const d = draft(); d.type = typeA; if (typeA === 'cash') d.paid = ''; render(); break; }
+    /* تغيير قطاعي/جملة في فاتورة لسه بتتكتب: بيعيد تسعير السطور اللي محدش عدّل سعرها بإيده بس،
+       والفواتير المحفوظة قبل كده مش بتتأثر. */
+    case 'setMode': {
+      const d = draft(); d.mode = modeA === 'whole' ? 'whole' : 'retail';
+      d.items.forEach(l => { if (l.priceSet) return; const v = findProd(l.pid); if (v) l.price = vPrice(v, d.mode); });
+      render(); break;
+    }
     case 'addLine': addLine(id); break;
     case 'prodPick': openProdPicker(); break;
     case 'pickProd': pickProd(id); break;
+    case 'pickVar': pickVar(id); break;
+    case 'pickBack': pickBack(); break;
+    case 'varRowAdd': varRowAdd(); break;
+    case 'varRowDel': varRowDel(el); break;
+    case 'varNew': varNew(id); break;
+    case 'varEdit': varEdit(id); break;
     case 'custPick': openCustPicker(); break;
     case 'pickCust': pickCust(id); break;
     case 'qty': changeQty(id, parseInt(el.getAttribute('data-d'), 10) || 1); break;
@@ -4120,6 +4383,7 @@ document.addEventListener('input', function (e) {
          مفيش سعر بالسالب. */
       const pv = P(v) || 0;
       l.price = pv < 0 ? 0 : pv;
+      l.priceSet = true;
       const t = $('#totalsBox'); if (t) t.innerHTML = invTotalsHTML();
       const lt = document.querySelector('[data-lt="' + pid + '"]');
       if (lt) lt.textContent = money(l.price * l.qty);
@@ -4131,7 +4395,7 @@ document.addEventListener('input', function (e) {
     state.stockQ = v;
     const q = norm(v);
     let list = db.products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    if (q) list = list.filter(p => norm(p.name + ' ' + (p.size || '') + ' ' + (p.color || '')).indexOf(q) >= 0);
+    if (q) list = list.filter(p => norm(p.name + ' ' + (p.variants || []).map(v => (v.color || '') + ' ' + (v.size || '')).join(' ')).indexOf(q) >= 0);
     const box = $('#stockList'); if (box) box.innerHTML = stockListHTML(list);
   }
   else if (k === 'purSearch') { purDraft().search = v; const box = $('#purPickList'); if (box) box.innerHTML = purPickHTML(); }
@@ -4309,7 +4573,7 @@ function seedDemo() {
       return { pid: pr.id, name: pr.name, size: pr.size, color: pr.color, qty: x[1], cost: x[2] };
     });
     const total = items.reduce((s2, l) => s2 + l.cost * l.qty, 0);
-    items.forEach(l => { const pr = d.products.filter(x => x.id === l.pid)[0]; if (pr) { pr.qty += l.qty; if (l.cost > 0) pr.buy = l.cost; } });
+    items.forEach(l => { const pr = findProd(l.pid); if (pr) { pr.qty += l.qty; applyCost(l.pid, l.cost); } });
     d.purchases.push({
       id: uid(), num: pnum, supplierId: d.suppliers[supIdx].id, items: items,
       total: total, paid: (paid == null ? total : paid), note: '', date: daysAgo(ago) + 'T10:00'
@@ -4352,7 +4616,7 @@ function seedDemo() {
   d.expenses.push({ id: uid(), cat: 'مواصلات', amount: 8000, date: daysAgo(1) + 'T10:00', note: 'توصيل أوردرات' });
   d.revenues.push({ id: uid(), source: 'بيع كراتين فاضية', amount: 15000, date: daysAgo(3) + 'T10:00', note: '' });
   ['products', 'customers', 'invoices', 'payments', 'expenses', 'revenues', 'suppliers', 'purchases', 'supPays'].forEach(k => d[k].forEach(x => { x.demo = true; }));
-  db = d;
+  db = fixDB(d);
   save();
 }
 
