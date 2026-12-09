@@ -484,6 +484,9 @@ input[type=date],input[type=month]{min-height:44px}
   .tiles{grid-template-columns:repeat(6,1fr)}
 }
 
+/* الفوتر اللي تحت في كل الشاشات */
+.app-foot{text-align:center; font-size:12px; color:#94a3b8; padding:14px 0 26px; letter-spacing:.2px}
+
 /* ===== شاشة الدخول ===== */
 body.auth .topbar, body.auth #tabs{display:none}
 body.auth{background:#0f1f38}
@@ -813,9 +816,9 @@ function sessionSave() { try { localStorage.setItem(SKEY, JSON.stringify(SESSION
 function logout() { SESSION = null; try { localStorage.removeItem(SKEY); } catch (e) { } render(); }
 /* الأدوار التلاتة وأسماءها اللي بتظهر للمستخدم */
 const ROLES = {
-  admin: { name: 'مدير النظام', desc: 'كل حاجة: الفواتير، الحسابات، المخزون، وتغيير الباسوردات' },
-  accountant: { name: 'المحاسب', desc: 'الحسابات والمخزون والتقارير من غير إدارة المستخدمين' },
-  seller: { name: 'البائع', desc: 'يعمل فواتير ويشوف المخزون بس' }
+  admin: { name: 'مدير النظام' },
+  accountant: { name: 'المحاسب' },
+  seller: { name: 'البائع' }
 };
 /* باسوردات التجربة: 123 للثلاثة لحد ما مدير النظام يغيرها من الإعدادات */
 function userPass(role) {
@@ -824,6 +827,48 @@ function userPass(role) {
 }
 function myRole() { return (SESSION && SESSION.role) ? SESSION.role : 'seller'; }
 function isAdmin() { return myRole() === 'admin'; }
+
+/* ────────────────────────────────────────────────────────────────────
+   الصلاحيات: مين مسموح له يفتح أنهي شاشة.
+   البائع: المخزون وعمل فاتورة بس — ممنوع عليه الحسابات (سندات القبض والصرف،
+   المصروفات، حساب الأجل)، وحساب الأرباح، والتقارير، والإعدادات.
+   لو عايز تسمح لدور بشاشة تانية: زوّد اسم الشاشة في مصفوفة الدور.
+   ────────────────────────────────────────────────────────────────── */
+const TAB_ROLES = {
+  home:      ['admin', 'accountant', 'seller'],
+  invoice:   ['admin', 'accountant', 'seller'],
+  invoices:  ['admin', 'accountant', 'seller'],
+  stock:     ['admin', 'accountant', 'seller'],
+  customers: ['admin', 'accountant'],
+  customer:  ['admin', 'accountant'],
+  expenses:  ['admin', 'accountant'],
+  receipts:  ['admin', 'accountant'],
+  vouchers:  ['admin', 'accountant'],
+  profit:    ['admin', 'accountant'],
+  credit:    ['admin', 'accountant'],
+  reports:   ['admin', 'accountant'],
+  returns:   ['admin', 'accountant'],
+  supplier:  ['admin', 'accountant'],
+  purchase:  ['admin', 'accountant'],
+  design:    ['admin'],
+  settings:  ['admin', 'accountant']
+};
+/* الشاشة دي مسموحة للدور اللي فاتح دلوقتي؟ */
+function canTab(tab) {
+  const r = TAB_ROLES[tab];
+  return !r || r.indexOf(myRole()) >= 0;
+}
+/* الأفعال المسموحة للبائع. أي فعل مش في القايمة دي بيترفض له،
+   فمفيش طريقة يفتح بيها الحسابات أو الأرباح لا من أيقونة ولا من كود. */
+const SELLER_ACTS = ['go', 'backdrop', 'closeModal', 'cfmYes', 'cfmNo', 'logout', 'pickRole', 'login',
+  'newInvoice', 'setType', 'addLine', 'qty', 'delLine', 'saveInvoice', 'openInv', 'printInv', 'printInvA4',
+  'prodNew', 'prodEdit', 'prodSave', 'custNew', 'custSave', 'setStockTab'];
+function actOK(act) {
+  if (myRole() !== 'seller') return true;
+  return SELLER_ACTS.indexOf(act) >= 0;
+}
+/* رسالة الرفض — بتظهر لو حاول يفتح شاشة مش من حقه */
+function denied() { toast('الشاشة دي مش مسموحة للبائع', 'bad'); }
 /* الشبكة نفسها — بتفلتر الأيقونات على حسب الدور. */
 function homeTilesHTML() {
   const r = myRole();
@@ -1088,6 +1133,7 @@ const TABS = [
 const state = { tab: 'home', cid: null, sid: null, inv: null, pur: null, stockQ: '', custQ: '', invQ: '', supQ: '', stockTab: 'items', expTab: 'exp', expMonth: todayISO().slice(0, 7), repFrom: todayISO().slice(0, 8) + '01', repTo: todayISO() };
 
 function go(tab, opts) {
+  if (!canTab(tab)) { denied(); return; }
   state.tab = tab;
   if (opts && opts.cid) state.cid = opts.cid;
   if (opts && opts.type && state.inv) state.inv.type = opts.type;
@@ -1096,7 +1142,7 @@ function go(tab, opts) {
 }
 
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.map(t =>
+  $('#tabs').innerHTML = TABS.filter(t => canTab(t.id)).map(t =>
     '<button class="tab' + (state.tab === t.id ? ' on' : '') + '" data-act="go" data-tab="' + t.id + '">' +
     '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">' + t.icon + '</svg>' +
     '<span>' + t.label + '</span></button>').join('');
@@ -1107,14 +1153,20 @@ function checkStorage() {
   try { localStorage.setItem('__probe', '1'); localStorage.removeItem('__probe'); return true; }
   catch (e) { return false; }
 }
+/* فوتر اسم البرنامج والإصدار — بيتحط تحت في آخر كل شاشة */
+function footHTML() { return '<div class="app-foot">OFA Brand — إصدار 1.0</div>'; }
+
 function render() {
   if (!SESSION) { renderLogin(); return; }
   document.body.classList.remove('auth');
+  if (!canTab(state.tab)) state.tab = 'home';
   const name = db.shop.name || 'المنى للملابس';
   $('#shopNameTop').textContent = name;
   const d = new Date();
   $('#topDate').textContent = AR_DAYS[d.getDay()] + ' ' + longDate(todayISO());
   renderTabs();
+  const gb = $('#btnSettings');
+  if (gb) gb.style.display = canTab('settings') ? '' : 'none';
   const li = $('#logoImg');
   if (li && !li.getAttribute('src')) li.src = LOGO;
   const app = $('#app');
@@ -1137,7 +1189,7 @@ function render() {
   else if (state.tab === 'settings') html = viewSettings();
   else html = viewHome();
   const warn = STORAGE_OK ? '' : '<div class="banner" style="background:#fdeaea;color:#7f1d1d"><div><b>المتصفح ده مش بيحفظ البيانات</b>لو قفلت الصفحة هتضيع كل حاجة. افتح الملف في Chrome أو Edge، ومتفتحهوش في نافذة خاصة (Incognito). وخد نسخة احتياطية دلوقتي.</div></div>';
-  app.innerHTML = warn + html;
+  app.innerHTML = warn + html + footHTML();
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -1156,12 +1208,13 @@ function loginHTML() {
       <div class="login-hint">اختار مين إنت وبعدين اكتب الباسورد</div>
       <div class="roles">
         ${Object.keys(ROLES).map(k => `<button class="role ${role === k ? 'on' : ''}" data-act="pickRole" data-role="${k}">
-          <b>${ROLES[k].name}</b><span>${ROLES[k].desc}</span></button>`).join('')}
+          <b>${ROLES[k].name}</b></button>`).join('')}
       </div>
       <div class="field" style="margin-top:12px"><label>الباسورد</label>
         <input id="lgPass" type="password" inputmode="numeric" placeholder="••••" autocomplete="current-password"></div>
       <button class="btn primary block lg" data-act="login">دخول</button>
       <div class="login-hint" style="margin-top:10px">باسورد التجربة للثلاثة: <b class="n">123</b></div>
+      ${footHTML()}
     </div>
   </div>`;
 }
@@ -1284,8 +1337,8 @@ function viewHome() {
     '<button class="btn primary" data-act="newInvoice" data-type="cash" style="flex:1 1 45%">فاتورة نقدي</button>' +
     '<button class="btn warn" data-act="newInvoice" data-type="credit" style="flex:1 1 45%">فاتورة آجل</button>' +
     '<button class="btn" data-act="prodNew" style="flex:1 1 45%">صنف جديد</button>' +
-    '<button class="btn" data-act="expNew" style="flex:1 1 45%">مصروف</button>' +
-    '<button class="btn" data-act="purNew" style="flex:1 1 100%">شراء بضاعة من مورد</button>' +
+    (canTab('expenses') ? '<button class="btn" data-act="expNew" style="flex:1 1 45%">مصروف</button>' : '') +
+    (canTab('purchase') ? '<button class="btn" data-act="purNew" style="flex:1 1 100%">شراء بضاعة من مورد</button>' : '') +
     '</div></div>';
 
   if (!db.products.length && !db.invoices.length) {
@@ -1415,7 +1468,7 @@ function viewInvoice() {
       custs.map(x => `<option value="${x.id}"${it.customerId === x.id ? ' selected' : ''}>${esc(x.name)}${x.phone ? ' \u2066— ' + esc(x.phone) + '\u2069' : ''}</option>`).join('') +
       '</select><button class="btn soft" data-act="custNew">+ عميل</button></div>' +
       (custs.length ? '' : '<div class="hint warn">مفيش عملاء مسجلين. دوس «+ عميل» وضيف العميل الأول.</div>') +
-      (it.customerId ? `<div class="hint">عليه دلوقتي: <b>${egp(custBalance(it.customerId))}</b></div>` : '') +
+      (it.customerId && canTab('customers') ? `<div class="hint">عليه دلوقتي: <b>${egp(custBalance(it.customerId))}</b></div>` : '') +
       '</div>';
   }
 
@@ -1558,7 +1611,7 @@ function invDetailModal(id) {
       ${i.type === 'credit' ? `<div class="r"><span>المدفوع منها</span><span class="n">${money(i.paid || 0)}</span></div>
       <div class="r"><span>الباقي منها</span><span class="n">${money(invRemain(i))}</span></div>` : ''}
     </div>
-    ${c && (i.type === 'credit' || custBalance(c.id) !== 0) ? `<div class="inv-totals bal">
+    ${c && canTab('customers') && (i.type === 'credit' || custBalance(c.id) !== 0) ? `<div class="inv-totals bal">
       <div class="r"><span>رصيد سابق</span><span class="n">${money(balPrev(i, c))}</span></div>
       <div class="r"><span>الفاتورة</span><span class="n">${money(i.total)}</span></div>
       <div class="r grand"><span>الرصيد الحالي</span><span class="n">${money(custBalance(c.id))}</span></div>
@@ -1566,8 +1619,8 @@ function invDetailModal(id) {
     ${i.note ? `<div class="hint" style="margin-top:6px">ملاحظات: ${esc(i.note)}</div>` : ''}
     <div class="btn-row mt8">
       <button class="btn primary" data-act="printInv" data-id="${i.id}">طباعة ريسيت</button><button class="btn sm" data-act="printInvA4" data-id="${i.id}">A4</button>
-      <button class="btn" data-act="retFormOpen" data-id="${i.id}">إرجاع من الفاتورة</button>
-      <button class="btn danger" data-act="delInv" data-id="${i.id}">مسح الفاتورة</button>
+      ${canTab('returns') ? `<button class="btn" data-act="retFormOpen" data-id="${i.id}">إرجاع من الفاتورة</button>
+      <button class="btn danger" data-act="delInv" data-id="${i.id}">مسح الفاتورة</button>` : ''}
     </div>`);
 }
 
@@ -2602,8 +2655,12 @@ function invBoxHTML() {
   const list = invFiltered();
   const total = list.reduce((s, i) => s + i.total, 0);
   const unpaid = list.reduce((s, i) => s + invRemain(i), 0);
-  let h = `<div class="kv"><span>إجمالي الفواتير (${arCount(list.length, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة')})</span><span class="n">${egp(total)}</span></div>` +
-    (unpaid ? `<div class="kv"><span>منها آجل لسه متحصلش</span><span class="n bad-text">${egp(unpaid)}</span></div>` : '');
+  let h = '';
+  /* إجمالي الفواتير والآجل: أرقام حسابات، فالبائع ميشوفهاش */
+  if (canTab('profit')) {
+    h = `<div class="kv"><span>إجمالي الفواتير (${arCount(list.length, 'فاتورة واحدة', 'فاتورتين', 'فواتير', 'فاتورة')})</span><span class="n">${egp(total)}</span></div>` +
+      (unpaid ? `<div class="kv"><span>منها آجل لسه متحصلش</span><span class="n bad-text">${egp(unpaid)}</span></div>` : '');
+  }
   if (!db.invoices.length) h += emptyBox('', 'مفيش فواتير لسه', '<button class="btn primary mt8" data-act="newInvoice" data-type="cash">اعمل أول فاتورة</button>');
   else if (!list.length) h += '<div class="empty">مفيش فاتورة بالبحث ده</div>';
   else {
@@ -2903,7 +2960,7 @@ function viewSettings() {
       <button class="chip ${rst === 'b' ? 'on' : ''}" data-act="setReceiptStyle" data-v="b">جريء</button>
       <button class="chip ${rst === 'c' ? 'on' : ''}" data-act="setReceiptStyle" data-v="c">بسيط</button>
     </div>
-    <button class="btn block mt8" data-act="design">تصميم الفاتورة (خانات، لوجو، حجم الخط)</button></div>`;
+    ${isAdmin() ? '<button class="btn block mt8" data-act="design">تصميم الفاتورة (خانات، لوجو، حجم الخط)</button>' : ''}</div>`;
 
   if (isAdmin()) {
     h += `<div class="card"><h3>المستخدمين والباسوردات <span class="sub">مدير النظام بس</span></h3>
@@ -2953,7 +3010,6 @@ function viewSettings() {
     <div class="hint" style="margin-bottom:10px">مسح كل حاجة: الأصناف، العملاء، الفواتير، المصروفات. مفيش رجوع بعدها إلا من نسخة احتياطية.</div>
     <button class="btn danger block" data-act="clearAll">مسح كل البيانات</button></div>`;
 
-  h += '<div class="center mini" style="padding:10px 0 20px">OFA Brand — إصدار 1.0</div>';
   return h;
 }
 
@@ -3196,6 +3252,7 @@ document.addEventListener('click', function (e) {
   if (!el) return;
   __snap = JSON.stringify(db);
   const act = el.getAttribute('data-act');
+  if (!actOK(act)) { denied(); return; }
   const id = el.getAttribute('data-id') || '';
   const tabA = el.getAttribute('data-tab') || '';
   const typeA = el.getAttribute('data-type') || '';
