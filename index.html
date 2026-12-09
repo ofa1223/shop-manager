@@ -304,18 +304,19 @@ input[type=date],input[type=month]{min-height:44px}
 /* ────────────────────────────────────────────────────────────────────
    القسم: جدول الفاتورة
    إيه اللي بيحصل هنا: أعمدة جدول الفاتورة في الشاشة والمطبوع: الصنف / الوصف / الكمية / سعر الوحدة / الإجمالي. لو عايز تضيف عمود أو تشيل عمود، المكان هنا وفي printInvoice.
+   الخطوط: خطوط الفاتورة (الجدول والإجماليات) غامقة عمدًا — على ورق 80 مم الحراري الخط الرمادي الفاتح بيطلع باهت مش باين.
    ────────────────────────────────────────────────────────────────── */
 .inv-table{width:100%; border-collapse:collapse; font-size:13.5px}
-.inv-table th{text-align:right; font-size:12px; color:var(--muted); font-weight:700; padding:8px 6px; border-bottom:2px solid var(--ink); white-space:nowrap}
-.inv-table td{padding:11px 6px; border-bottom:1px solid #ccd3db; vertical-align:top}
-.inv-table tr:last-child td{border-bottom:1px solid var(--line)}
+.inv-table th{text-align:right; font-size:12px; color:#33475f; font-weight:800; padding:8px 6px; border-bottom:2px solid var(--ink); white-space:nowrap}
+.inv-table td{padding:11px 6px; border-bottom:1.5px solid #8fa0b5; vertical-align:top}
+.inv-table tr:last-child td{border-bottom:2px solid #475569}
 .inv-table .c-num{text-align:left; direction:ltr; white-space:nowrap; font-variant-numeric:tabular-nums}
 .inv-table .mob-desc{display:none; font-size:11.5px; color:var(--muted); margin-top:2px}
-.inv-totals{margin-top:12px; margin-inline-start:auto; width:min(100%,330px); border:1px solid var(--line); border-radius:10px; padding:2px 12px}
-.inv-totals .r{display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; border-bottom:1px solid var(--line)}
+.inv-totals{margin-top:12px; margin-inline-start:auto; width:min(100%,330px); border:1.5px solid #8fa0b5; border-radius:10px; padding:2px 12px}
+.inv-totals .r{display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; border-bottom:1px solid #b6c2d1}
 .inv-totals .r:last-child{border-bottom:0}
 .inv-totals.bal{margin-top:10px}
-.inv-totals .r.grand{border-bottom:0; border-top:1px solid var(--line); font-weight:800; font-size:16px; margin-top:0; padding-top:9px}
+.inv-totals .r.grand{border-bottom:0; border-top:2px solid #475569; font-weight:800; font-size:16px; margin-top:0; padding-top:9px}
 @media (max-width:520px){
   .inv-table{font-size:13px}
   .inv-table .c-desc{display:none}
@@ -332,27 +333,27 @@ input[type=date],input[type=month]{min-height:44px}
   .print-sheet h1{font-size:20px; margin:0 0 2px}
   .print-sheet .ph{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px}
   .print-sheet table{width:100%; border-collapse:collapse; margin:10px 0}
-  .print-sheet th,.print-sheet td{border:1px solid #999; padding:6px 8px; text-align:right; font-size:12.5px}
-  .print-sheet th{background:#eee}
+  .print-sheet th,.print-sheet td{border:1px solid #000; padding:6px 8px; text-align:right; font-size:12.5px; font-weight:600}
+  .print-sheet th{background:#e6e6e6; color:#000; font-weight:800}
   .print-sheet .tot{width:60%; margin-inline-start:auto}
   .print-sheet .tot td{border:0; padding:3px 6px}
   .print-sheet .tot tr.g td{border-top:1.5px solid #000; font-weight:700; font-size:15px}
   .print-sheet .ph-meta{font-size:12px; line-height:1.8; text-align:left; min-width:180px}
   .print-sheet .ph-meta .k{color:#444}
 .print-sheet .ph-meta>div{display:flex; justify-content:space-between; gap:14px}
-  .print-sheet .inv-table th{border:0; border-bottom:2px solid #000; background:none; font-weight:700; font-size:12.5px; padding:7px 8px; color:#000}
-  .print-sheet .inv-table td{border:0; border-bottom:1px solid #b0b0b0; padding:8px 8px; font-size:12.5px}
-  .print-sheet .inv-table tr:last-child td{border-bottom:1px solid #cfcfcf}
+  .print-sheet .inv-table th{border:0; border-bottom:2px solid #000; background:none; font-weight:800; font-size:12.5px; padding:7px 8px; color:#000}
+  .print-sheet .inv-table td{border:0; border-bottom:1.2px solid #000; padding:8px 8px; font-size:12.5px; font-weight:600}
+  .print-sheet .inv-table tr:last-child td{border-bottom:2px solid #000}
   .print-sheet .c-num{text-align:left; direction:ltr; white-space:nowrap; font-variant-numeric:tabular-nums}
-  .print-sheet .inv-totals{width:340px; margin-inline-start:auto; margin-top:12px; border:1px solid #b9b9b9; border-radius:6px; padding:2px 12px}
-  .print-sheet .inv-totals .r{display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:12.5px; border-bottom:1px solid #dcdcdc}
+  .print-sheet .inv-totals{width:340px; margin-inline-start:auto; margin-top:12px; border:1.5px solid #000; border-radius:6px; padding:2px 12px}
+  .print-sheet .inv-totals .r{display:flex; justify-content:space-between; gap:12px; padding:6px 0; font-size:12.5px; font-weight:600; border-bottom:1px solid #555}
   .print-sheet .inv-totals .r:last-child{border-bottom:0}
   .print-sheet .inv-totals.bal{margin-top:10px}
-  .print-sheet .inv-totals .r.grand{border-top:1px solid #b9b9b9; border-bottom:0; margin-top:0; padding-top:8px; font-weight:800; font-size:14.5px}
+  .print-sheet .inv-totals .r.grand{border-top:2px solid #000; border-bottom:0; margin-top:0; padding-top:8px; font-weight:900; font-size:14.5px}
   .print-sheet .pay-note{width:58%; margin-inline-start:auto; margin-top:6px; font-size:11.5px}
-  .print-sheet .foot{margin-top:18px; padding-top:8px; border-top:1px solid #bbb}
+  .print-sheet .foot{margin-top:18px; padding-top:8px; border-top:1.5px solid #000}
 
-  .print-sheet .foot{font-size:11.5px; text-align:center; color:#333}
+  .print-sheet .foot{font-size:11.5px; text-align:center; color:#000}
 }
 
 /* مقاس الورق: A4 والهامش من جوه الورقة نفسها (مفيش هامش مزدوج) */
@@ -365,24 +366,24 @@ input[type=date],input[type=month]{min-height:44px}
   .print-sheet .ps-brand{display:flex; align-items:center; gap:10px}
   .print-sheet .print-logo{width:52px; height:52px; border-radius:50%; object-fit:cover; display:block}
   .print-sheet .ps-brand h1{font-size:18px; font-weight:800; margin:0; line-height:1.2}
-  .print-sheet .print-en{font-size:9.5px; letter-spacing:.22em; color:#777; font-weight:700; margin-top:2px}
+  .print-sheet .print-en{font-size:9.5px; letter-spacing:.22em; color:#444; font-weight:800; margin-top:2px}
   .print-sheet .ps-title{text-align:left}
-  .print-sheet .ps-kicker{font-size:11px; letter-spacing:.3em; color:#999; font-weight:700}
+  .print-sheet .ps-kicker{font-size:11px; letter-spacing:.3em; color:#444; font-weight:800}
   .print-sheet .ps-num{font-size:26px; font-weight:800; line-height:1.15; margin-top:2px}
-  .print-sheet .ps-meta{display:flex; gap:34px; margin-top:26px; padding-bottom:18px; border-bottom:1px solid #e0e0e0}
-  .print-sheet .ps-meta .k{font-size:10px; letter-spacing:.08em; color:#999; font-weight:700; margin-bottom:3px}
+  .print-sheet .ps-meta{display:flex; gap:34px; margin-top:26px; padding-bottom:18px; border-bottom:1.5px solid #666}
+  .print-sheet .ps-meta .k{font-size:10px; letter-spacing:.08em; color:#444; font-weight:800; margin-bottom:3px}
   .print-sheet .ps-meta b{font-size:13px; font-weight:700}
   .print-sheet table.inv-table{margin-top:20px; border-collapse:collapse; width:100%}
-  .print-sheet .inv-table th{border:0; border-bottom:1.5px solid #999; background:none; color:#999; font-size:10.5px; letter-spacing:.06em; padding:0 6px 9px; font-weight:700}
-  .print-sheet .inv-table td{border:0; border-bottom:1px solid #b0b0b0; padding:13px 6px; font-size:13px; vertical-align:top}
-  .print-sheet .inv-totals{width:340px; margin-inline-start:auto; margin-top:20px; border:1px solid #b9b9b9; border-radius:8px; padding:2px 14px}
-  .print-sheet .inv-totals .r{display:flex; justify-content:space-between; gap:14px; padding:8px 0; font-size:13px; border-bottom:1px solid #e4e4e4}
+  .print-sheet .inv-table th{border:0; border-bottom:1.5px solid #000; background:none; color:#333; font-size:10.5px; letter-spacing:.06em; padding:0 6px 9px; font-weight:800}
+  .print-sheet .inv-table td{border:0; border-bottom:1px solid #555; padding:13px 6px; font-size:13px; font-weight:600; vertical-align:top}
+  .print-sheet .inv-totals{width:340px; margin-inline-start:auto; margin-top:20px; border:1.5px solid #444; border-radius:8px; padding:2px 14px}
+  .print-sheet .inv-totals .r{display:flex; justify-content:space-between; gap:14px; padding:8px 0; font-size:13px; font-weight:600; border-bottom:1px solid #999}
   .print-sheet .inv-totals .r:last-child{border-bottom:0}
-  .print-sheet .inv-totals .r.grand{border-bottom:1px solid #e4e4e4; padding:9px 0; font-size:15px; font-weight:800}
+  .print-sheet .inv-totals .r.grand{border-bottom:1px solid #999; border-top:2px solid #444; padding:9px 0; font-size:15px; font-weight:900}
   .print-sheet .inv-totals.bal{margin-top:12px; background:#fafafa}
-  .print-sheet .inv-totals.bal .r.last{border-top:1px solid #b9b9b9; border-bottom:0; padding-top:10px; font-weight:800; font-size:14px}
+  .print-sheet .inv-totals.bal .r.last{border-top:2px solid #444; border-bottom:0; padding-top:10px; font-weight:900; font-size:14px}
   .print-sheet .pay-note{width:340px; margin-inline-start:auto; margin-top:8px; font-size:11.5px; color:#444}
-  .print-sheet .foot{margin-top:26px; padding-top:10px; border-top:1px solid #e8e8e8; text-align:center; font-size:11px; color:#888}
+  .print-sheet .foot{margin-top:26px; padding-top:10px; border-top:1px solid #999; text-align:center; font-size:11px; color:#333}
 }
 
 /* ===== شاشة الفاتورة: كثيفة المعلومات زي برامج الكاشير ===== */
@@ -398,8 +399,8 @@ input[type=date],input[type=month]{min-height:44px}
 .seg.sm button{padding:4px 10px; font-size:12px}
 .inv-table-wrap{overflow-x:auto; overflow-y:hidden; margin-top:8px; -webkit-overflow-scrolling:touch}
 .entry-table{width:100%; border-collapse:collapse; font-size:13px; min-width:560px}
-.entry-table th{background:#eef2f7; color:#33475f; font-size:11.5px; font-weight:800; text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap}
-.entry-table td{padding:5px 8px; border-bottom:1px solid #eef2f7; vertical-align:middle}
+.entry-table th{background:#e3e9f1; color:#1f3350; font-size:11.5px; font-weight:800; text-align:right; padding:6px 8px; border-bottom:1.5px solid #8fa0b5; white-space:nowrap}
+.entry-table td{padding:5px 8px; border-bottom:1px solid #c3cdd9; vertical-align:middle}
 .entry-table tr:last-child td{border-bottom:0}
 .entry-table .c-unit{width:78px; color:#5b6b80}
 .entry-table .c-qty{width:120px}
@@ -512,20 +513,20 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
   html.p80 .receipt .r-logo{width:13mm; height:13mm; border-radius:50%; object-fit:cover; display:block; margin:0 auto 1mm; filter:grayscale(1)}
   html.p80 .receipt .r-shop{font-size:14px; font-weight:800; line-height:1.2}
   html.p80 .receipt .r-en{font-size:7px; font-weight:700; letter-spacing:.18em}
-  html.p80 .receipt .r-line{border-top:1px dashed #000; margin:1.6mm 0}
-  html.p80 .receipt .r-row{display:flex; justify-content:space-between; align-items:baseline; gap:2mm; font-size:10.5px}
+  html.p80 .receipt .r-line{border-top:1.2px solid #000; margin:1.6mm 0}
+  html.p80 .receipt .r-row{display:flex; justify-content:space-between; align-items:baseline; gap:2mm; font-size:11px; font-weight:600}
   html.p80 .receipt .r-row>b{font-weight:700; text-align:left}
   html.p80 .receipt .r-row.big{font-size:12px; font-weight:800; margin-top:.8mm}
   html.p80 .receipt .r-item{margin:1.6mm 0 0; max-width:100%; min-width:0; overflow:hidden}
-  html.p80 .receipt .r-name{font-size:10.5px; font-weight:700; line-height:1.35; word-break:break-word}
-  html.p80 .receipt .r-calc{display:flex; justify-content:space-between; gap:2mm; font-size:10px; max-width:100%; min-width:0; overflow:hidden}
+  html.p80 .receipt .r-name{font-size:11px; font-weight:800; line-height:1.35; word-break:break-word}
+  html.p80 .receipt .r-calc{display:flex; justify-content:space-between; gap:2mm; font-size:10.5px; font-weight:600; max-width:100%; min-width:0; overflow:hidden}
   html.p80 .receipt .r-calc .b{font-weight:800}
   html.p80 .receipt .r-row>span, html.p80 .receipt .r-row>b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-  html.p80 .receipt .r-foot{text-align:center; font-size:10.5px; font-weight:700; margin-top:1.5mm}
+  html.p80 .receipt .r-foot{text-align:center; font-size:11px; font-weight:800; margin-top:1.5mm}
 
   /* ===== أ) كلاسيك رول كاشير: اسم المحل في النص، خطوط متقطعة، سطر لكل صنف ===== */
   html.p80 .rc-a .r-shop{font-weight:800}
-  html.p80 .rc-a .r-name{font-weight:400}
+  html.p80 .rc-a .r-name{font-weight:800}
 
   /* ===== ب) جريء: اسم المحل تقيل، إجمالي الصنف بارز، والإجمالي في بوكس ===== */
   html.p80 .rc-b .r-shop{font-size:17px; font-weight:900; letter-spacing:-.01em}
@@ -552,15 +553,15 @@ table.pg .pc{width:100%; padding:6px 6px; font-size:12.5px; border:1px solid var
   html.p80 .rc-c .r-head{margin:1mm 0 2.5mm}
   html.p80 .rc-c .r-shop{font-size:12px; font-weight:800; letter-spacing:.14em}
   html.p80 .rc-c .r-en{font-size:6.5px; letter-spacing:.28em}
-  html.p80 .rc-c .r-line{border-top:1px solid #000; margin:2.4mm 0; opacity:.6}
-  html.p80 .rc-c .r-row{font-size:10px; line-height:1.6}
-  html.p80 .rc-c .r-row .k{font-size:9px; letter-spacing:.08em}
+  html.p80 .rc-c .r-line{border-top:1.2px solid #000; margin:2.4mm 0; opacity:1}
+  html.p80 .rc-c .r-row{font-size:10.5px; font-weight:600; line-height:1.6}
+  html.p80 .rc-c .r-row .k{font-size:9.5px; font-weight:800; letter-spacing:.08em}
   html.p80 .rc-c .r-item{margin:2.2mm 0 0}
-  html.p80 .rc-c .r-name{font-size:10px; font-weight:400}
-  html.p80 .rc-c .r-calc{font-size:9.5px}
-  html.p80 .rc-c .r-calc .b{font-weight:700}
+  html.p80 .rc-c .r-name{font-size:10.5px; font-weight:800}
+  html.p80 .rc-c .r-calc{font-size:10px; font-weight:600}
+  html.p80 .rc-c .r-calc .b{font-weight:800}
   html.p80 .rc-c .r-total{border-top:1.5px solid #000; border-bottom:1.5px solid #000; padding:1.4mm 0; margin-top:2mm; font-size:12px}
-  html.p80 .rc-c .r-foot{font-size:9px; letter-spacing:.1em; margin-top:2.5mm}
+  html.p80 .rc-c .r-foot{font-size:9.5px; font-weight:800; letter-spacing:.1em; margin-top:2.5mm}
 }
 
 
