@@ -1,8 +1,8 @@
 {
-  "latest": "1.3.0",
-  "url": "https://ofa1223.github.io/shop-manager/downloads/ELMOSTAFA-v1.3.0.zip",
-  "sha256": "00526eb325167f87db7f0dc5980117bcd3426b59c816989a7313ad6ef04d271e",
-  "size": 11741984,
-  "notes": "تحديث 1.3.0: تصميم الفاتورة الجديد، 8 أشكال جاهزة، محرر السحب، ومقاس 80/58 مم.",
+  "latest": "1.3.1",
+  "url": "https://ofa1223.github.io/shop-manager/downloads/ELMOSTAFA-v1.3.1-e7c00aeb-8860695d.zip",
+  "sha256": "e7c00aebeb848814b73cc61648e052bf8a76bd87e5525fb09237097e02ff23e2",
+  "size": 11751689,
+  "notes": "تحديث 1.3.1.",
   "pub": "2026-12-10"
 }
